@@ -1,0 +1,67 @@
+[project]
+name = "rag-docs-platform"
+version = "0.1.0"
+description = "Production-ready Documentation RAG Platform built with FastAPI, LlamaIndex, Crawl4AI, and PostgreSQL."
+readme = "README.md"
+requires-python = ">=3.13"
+
+dependencies = [
+    # -----------------------------
+    # FastAPI
+    # -----------------------------
+    "fastapi>=0.116.0",
+    "uvicorn[standard]>=0.35.0",
+    # -----------------------------
+    # Database
+    # -----------------------------
+    "sqlalchemy>=2.0.41",
+    "asyncpg>=0.30.0",
+    "alembic>=1.16.2",
+    "pgvector>=0.4.1",
+    # -----------------------------
+    # Configuration
+    # -----------------------------
+    "pydantic[email]>=2.11.7",
+    "pydantic-settings>=2.10.1",
+    # -----------------------------
+    # Authentication
+    # -----------------------------
+    "python-jose[cryptography]>=3.5.0",
+    "pwdlib[argon2]>=0.2.1",
+    # -----------------------------
+    # AI / RAG
+    # -----------------------------
+    "llama-index>=0.13.0",
+    # -----------------------------
+    # Crawling
+    # -----------------------------
+    "crawl4ai>=0.7.3",
+    "lxml>=5.3,<6",  # keep compatible with crawl4ai's lxml constraint
+    # -----------------------------
+    # Environment
+    # -----------------------------
+    "python-dotenv>=1.1.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.1.0",
+    "httpx>=0.28.1",
+    "ruff>=0.12.3",
+    "mypy>=1.17.0",
+]
+
+[tool.ruff]
+line-length = 88
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+

@@ -1,0 +1,69 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.config import settings
+from app.core.exceptions import AppException
+from app.core.logging import setup_logging, get_logger
+from app.core.middleware import (
+    RequestLoggingMiddleware,
+    app_exception_handler,
+    unhandled_exception_handler,
+)
+from app.routers import auth
+
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    App start/stop ke waqt chalne wala code.
+    Startup: logging setup.
+    Shutdown: agar kabhi DB connections manually close karni hon,
+    yahan 'yield' ke baad likhi jayengi.
+    """
+    setup_logging()
+    logger.info(f"Starting {settings.app_name} in {settings.app_env} mode")
+
+    yield
+
+    logger.info("Shutting down application")
+
+
+app = FastAPI(
+    title=settings.app_name,
+    debug=settings.debug,
+    lifespan=lifespan,
+)
+
+
+# =====================================================
+# Middleware
+# =====================================================
+app.add_middleware(RequestLoggingMiddleware)
+
+
+# =====================================================
+# Exception Handlers
+# =====================================================
+app.add_exception_handler(AppException, app_exception_handler)
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
+# =====================================================
+# Routers
+# =====================================================
+app.include_router(auth.router)
+
+
+# =====================================================
+# Health Check
+# =====================================================
+@app.get("/health", tags=["System"])
+async def health_check():
+    """
+    Simple endpoint yeh check karne ke liye ke app zinda hai.
+    Docker/deployment tools isay use karte hain.
+    """
+    return {"status": "ok", "app": settings.app_name, "env": settings.app_env}

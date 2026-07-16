@@ -50,6 +50,7 @@ class WebsiteResponse(BaseModel):
     base_url: str
     total_pages: int
     created_at: datetime
+    ingestion_status: str 
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -10,7 +10,7 @@ from app.core.middleware import (
     app_exception_handler,
     unhandled_exception_handler,
 )
-from app.routers import auth
+from app.routers import auth, documents
 
 logger = get_logger(__name__)
 
@@ -55,6 +55,7 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Routers
 # =====================================================
 app.include_router(auth.router)
+app.include_router(documents.router)
 
 
 # =====================================================

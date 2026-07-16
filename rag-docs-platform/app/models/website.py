@@ -8,7 +8,14 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from enum import Enum
+from sqlalchemy import Enum as SQLEnum
 
+class IngestionStatus(str, Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
 
 class Website(Base):
     __tablename__ = "websites"
@@ -62,4 +69,11 @@ class Website(Base):
     "Page",
     back_populates="website",
     cascade="all, delete-orphan",
+    )
+    
+    ingestion_status: Mapped[IngestionStatus] = mapped_column(
+    SQLEnum(IngestionStatus),
+    default=IngestionStatus.PENDING,
+    server_default=IngestionStatus.PENDING.value,
+    nullable=False,
 )

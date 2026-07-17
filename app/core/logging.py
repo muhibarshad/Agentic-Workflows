@@ -25,11 +25,28 @@ def setup_logging() -> None:
     root_logger.handlers.clear()
     root_logger.addHandler(handler)
 
-    # Third-party libraries ka noise kam karne ke liye
-    logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
-    logging.getLogger("sqlalchemy.engine").setLevel(
-        logging.INFO if settings.debug else logging.WARNING
-    )
+    # ── Suppress noisy third-party loggers ────────────────────────────────
+    # uvicorn.access: per-request lines already handled by our middleware
+    _silence("uvicorn.access")
+
+    # sqlalchemy.engine: always WARNING — set DEBUG=true in .env is fine
+    # for the app, but we never want raw SQL flooding production/dev logs.
+    # If you genuinely need to trace a query, temporarily change WARNING
+    # → INFO here and restart, then revert.
+    _silence("sqlalchemy.engine")
+    _silence("sqlalchemy.engine.Engine")
+    _silence("sqlalchemy.pool")
+
+
+def _silence(name: str, level: int = logging.WARNING) -> None:
+    """
+    Set a logger to WARNING and stop it from propagating to the root
+    logger — this prevents duplicate lines when the root handler would
+    also pick up the same record.
+    """
+    lg = logging.getLogger(name)
+    lg.setLevel(level)
+    lg.propagate = False  # ← key fix: stops double-printing
 
 
 def get_logger(name: str) -> logging.Logger:

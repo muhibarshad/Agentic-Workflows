@@ -613,3 +613,11 @@ uv run pytest tests/test_auth.py -v
 # Coverage ke saath (optional)
 uv add --dev pytest-cov
 uv run pytest tests/ --cov=app --cov-report=term-missing
+
+Taleem e mumkin IT, Personality Development & Communication Skills
+
+Apr 2022 – Apr 2023
+
+Activities and societies: Project Management Skills,Interview Skills, Communication Skills, presentation skills, Personality Development.
+
+This is a Personality and Educational skill building program offered by Qasim Ali Shah Foundation.

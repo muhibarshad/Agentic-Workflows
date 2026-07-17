@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import Boolean, DateTime, String, func
@@ -8,6 +9,10 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.chat import Chat
+    from app.models.website import Website
 
 
 class User(Base):
@@ -55,6 +60,11 @@ class User(Base):
         nullable=False,
     )
     websites: Mapped[list["Website"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+    chats: Mapped[list["Chat"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )

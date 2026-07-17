@@ -14,6 +14,7 @@ from app.database import Base
 
 if TYPE_CHECKING:
     from app.models.page import Page
+    from app.models.chat import Chat
     from app.models.user import User
 
 
@@ -74,6 +75,11 @@ class Website(Base):
     )
     pages: Mapped[list["Page"]] = relationship(
         "Page",
+        back_populates="website",
+        cascade="all, delete-orphan",
+    )
+
+    chats: Mapped[list["Chat"]] = relationship(
         back_populates="website",
         cascade="all, delete-orphan",
     )

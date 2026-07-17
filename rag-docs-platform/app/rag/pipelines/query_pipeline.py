@@ -10,7 +10,7 @@ from app.core.logging import get_logger
 from app.llm.llm_client import LLMClient
 from app.prompts.rag_prompt import RetrievedChunk, build_rag_prompt
 from app.prompts.system_prompt import build_system_prompt
-from app.rag.retrieval.reranker import rerank_chunks
+from app.rag.retrieval.reranker import async_rerank_chunks
 from app.rag.retrieval.retriever import Retriever
 
 logger = get_logger(__name__)
@@ -48,7 +48,9 @@ class QueryPipeline:
         candidates = await self.retriever.retrieve(question, website_id)
 
         # 2. Rerank — best top_k, precise order mein
-        top_chunks = await rerank_chunks(question, candidates, top_k=settings.top_k)
+        top_chunks = await async_rerank_chunks(
+            question, candidates, top_k=settings.top_k
+        )
 
         # 3. Prompt build
         retrieved_chunks = [

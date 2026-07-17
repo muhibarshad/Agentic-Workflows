@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+import re
 
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+_HEADING_RE = re.compile(r"^#{1,6}\s+(.+)$", re.MULTILINE)
 
 
 @dataclass
@@ -21,6 +25,10 @@ class ParsedPage:
     title: str | None
     markdown: str
     content_hash: str
+
+
+# Backward-compatible alias used by tests and older code paths.
+PageResult = ParsedPage
 
 
 def _extract_markdown(result) -> str:
@@ -58,6 +66,43 @@ def _compute_content_hash(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
+def _extract_first_heading(markdown: str) -> str | None:
+    match = _HEADING_RE.search(markdown)
+    if match is None:
+        return None
+    return match.group(1).strip() or None
+
+
+def _get_attr_or_key(source, name: str, default=None):
+    if isinstance(source, dict):
+        return source.get(name, default)
+    return getattr(source, name, default)
+
+
+def parse_crawl_output(raw_result) -> PageResult | None:
+    """
+    Backward-compatible single-result parser used by tests and older call sites.
+    Accepts either a dict-shaped crawl payload or a crawl4ai result object.
+    """
+    url = _get_attr_or_key(raw_result, "url")
+    markdown = _get_attr_or_key(raw_result, "markdown", "")
+    title = _get_attr_or_key(raw_result, "title")
+
+    if not url or not markdown or not str(markdown).strip():
+        return None
+
+    if not title:
+        title = _extract_first_heading(str(markdown))
+
+    clean_markdown = str(markdown)
+    return PageResult(
+        url=str(url),
+        title=title,
+        markdown=clean_markdown,
+        content_hash=_compute_content_hash(clean_markdown),
+    )
+
+
 def parse_crawl_results(results) -> list[ParsedPage]:
     """
     crawl4ai se aaye hue raw results (list[CrawlResult]) ko
@@ -86,6 +131,8 @@ def parse_crawl_results(results) -> list[ParsedPage]:
         title = None
         if result.metadata:
             title = result.metadata.get("title")
+        if not title:
+            title = _extract_first_heading(markdown)
 
         parsed_pages.append(
             ParsedPage(
@@ -108,3 +155,7 @@ def parse_single_result(result) -> ParsedPage | None:
     """
     parsed = parse_crawl_results([result])
     return parsed[0] if parsed else None
+
+
+# Backward-compatible alias used by tests.
+parse_crawl_output.__test__ = False

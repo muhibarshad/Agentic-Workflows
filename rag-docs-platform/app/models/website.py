@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 from datetime import datetime
+from enum import Enum
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from enum import Enum
-from sqlalchemy import Enum as SQLEnum
+
+if TYPE_CHECKING:
+    from app.models.page import Page
+    from app.models.user import User
 
 class IngestionStatus(str, Enum):
     PENDING = "pending"
@@ -66,14 +71,18 @@ class Website(Base):
         nullable=False,
     )
     pages: Mapped[list["Page"]] = relationship(
-    "Page",
-    back_populates="website",
-    cascade="all, delete-orphan",
+        "Page",
+        back_populates="website",
+        cascade="all, delete-orphan",
     )
-    
+
     ingestion_status: Mapped[IngestionStatus] = mapped_column(
-    SQLEnum(IngestionStatus),
-    default=IngestionStatus.PENDING,
-    server_default=IngestionStatus.PENDING.value,
-    nullable=False,
-)
+        SQLEnum(
+            IngestionStatus,
+            name="ingestionstatus",
+            values_callable=lambda enum_cls: [e.value for e in enum_cls],
+        ),
+        default=IngestionStatus.PENDING,
+        server_default=IngestionStatus.PENDING.value,
+        nullable=False,
+    )

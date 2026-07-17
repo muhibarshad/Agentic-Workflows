@@ -48,9 +48,7 @@ class PageRepository:
         return result.scalar_one_or_none()
 
     async def get_by_id(self, page_id: UUID) -> Page | None:
-        result = await self.session.execute(
-            select(Page).where(Page.id == page_id)
-        )
+        result = await self.session.execute(select(Page).where(Page.id == page_id))
         return result.scalar_one_or_none()
 
     async def list_by_website(

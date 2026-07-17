@@ -36,7 +36,9 @@ async def create_website(
     response_model=WebsiteListResponse,
     summary="List all websites for the current user",
 )
-async def list_websites(current_user: CurrentUser, db: DbSession) -> WebsiteListResponse:
+async def list_websites(
+    current_user: CurrentUser, db: DbSession
+) -> WebsiteListResponse:
     service = CrawlService(db)
     return await service.list_user_websites(current_user.id)
 

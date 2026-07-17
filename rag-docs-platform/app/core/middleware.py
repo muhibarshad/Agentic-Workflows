@@ -21,16 +21,13 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         request_id = str(uuid4())[:8]
         start_time = time.perf_counter()
 
-        logger.info(
-            f"[{request_id}] --> {request.method} {request.url.path}"
-        )
+        logger.info(f"[{request_id}] --> {request.method} {request.url.path}")
 
         response = await call_next(request)
 
         duration_ms = (time.perf_counter() - start_time) * 1000
         logger.info(
-            f"[{request_id}] <-- {response.status_code} "
-            f"({duration_ms:.2f}ms)"
+            f"[{request_id}] <-- {response.status_code} " f"({duration_ms:.2f}ms)"
         )
 
         response.headers["X-Request-ID"] = request_id

@@ -3,10 +3,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, ConfigDict
 
-
 # =====================================================
 # Request Schema
 # =====================================================
+
 
 class ChatQueryRequest(BaseModel):
     """
@@ -20,6 +20,7 @@ class ChatQueryRequest(BaseModel):
 # =====================================================
 # Response Schemas
 # =====================================================
+
 
 class ChatResponse(BaseModel):
     """

@@ -1,0 +1,33 @@
+# ── Stage 1: dependency build ──────────────────────────────────────────
+FROM python:3.13-slim AS builder
+
+WORKDIR /app
+
+# uv — fast installer (curl se install)
+RUN pip install uv
+
+# Dependencies pehle copy karo (cache layer — code change pe reinstall nahi hoga)
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
+
+# ── Stage 2: runtime ──────────────────────────────────────────────────
+FROM python:3.13-slim AS runtime
+
+WORKDIR /app
+
+# Builder se sirf installed packages copy karo (build tools nahi)
+COPY --from=builder /app/.venv /app/.venv
+
+# Application code
+COPY app/ ./app/
+COPY alembic/ ./alembic/
+COPY alembic.ini ./
+
+ENV PATH="/app/.venv/bin:$PATH"
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+EXPOSE 8000
+
+# Migrations pehle, phir server — ek hi CMD mein
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

@@ -33,6 +33,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # JWT Tokens
 # =====================================================
 
+
 def create_access_token(user_id: UUID) -> str:
     """
     Login successful hone par yeh token banega jo user
@@ -43,8 +44,8 @@ def create_access_token(user_id: UUID) -> str:
     )
 
     payload = {
-        "sub": str(user_id),   # 'sub' = subject, JWT ka standard claim
-        "exp": expire,          # expiry time
+        "sub": str(user_id),  # 'sub' = subject, JWT ka standard claim
+        "exp": expire,  # expiry time
         "iat": datetime.now(timezone.utc),  # issued at
     }
 

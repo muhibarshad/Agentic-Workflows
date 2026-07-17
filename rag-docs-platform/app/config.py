@@ -32,9 +32,7 @@ class Settings(BaseSettings):
     # =====================================================
     secret_key: str = Field(..., alias="SECRET_KEY")
     algorithm: str = Field(..., alias="ALGORITHM")
-    access_token_expire_minutes: int = Field(
-        ..., alias="ACCESS_TOKEN_EXPIRE_MINUTES"
-    )
+    access_token_expire_minutes: int = Field(..., alias="ACCESS_TOKEN_EXPIRE_MINUTES")
 
     # =====================================================
     # OpenAI
@@ -64,9 +62,7 @@ class Settings(BaseSettings):
     # =====================================================
     max_crawl_depth: int = Field(..., alias="MAX_CRAWL_DEPTH")
     max_pages_safety_cap: int = Field(..., alias="MAX_PAGES_SAFETY_CAP")
-    max_concurrent_requests: int = Field(
-        ..., alias="MAX_CONCURRENT_REQUESTS"
-    )
+    max_concurrent_requests: int = Field(..., alias="MAX_CONCURRENT_REQUESTS")
 
     # =====================================================
     # Logging

@@ -39,7 +39,7 @@ def create_llm(provider: str | None = None, model: str | None = None) -> LLM:
             model=model_name,
             api_key=settings.openai_api_key,
             temperature=0.2,  # RAG ke liye low rakha hai — factual,
-                               # kam "creative" answers chahiye
+            # kam "creative" answers chahiye
         )
 
     raise ExternalServiceError(f"Unsupported LLM provider: {provider_name}")

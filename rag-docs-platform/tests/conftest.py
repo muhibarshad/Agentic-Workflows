@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from typing import AsyncGenerator
+from uuid import uuid4
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -13,7 +16,7 @@ TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
 
 
 @pytest_asyncio.fixture(scope="session")
-async def engine():
+async def engine() -> AsyncGenerator[object, None]:
     eng = create_async_engine(TEST_DB_URL, echo=False)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -22,14 +25,14 @@ async def engine():
 
 
 @pytest_asyncio.fixture
-async def db(engine) -> AsyncSession:
+async def db(engine) -> AsyncGenerator[AsyncSession, None]:
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with factory() as session:
         yield session
 
 
 @pytest_asyncio.fixture
-async def client(db: AsyncSession) -> AsyncClient:
+async def client(db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """FastAPI test client — real DB session override ke saath."""
 
     async def override_get_db():
@@ -47,8 +50,9 @@ async def client(db: AsyncSession) -> AsyncClient:
 
 @pytest.fixture
 def user_payload() -> dict:
+    unique_id = uuid4().hex[:8]
     return {
         "full_name": "Test User",
-        "email": "test@example.com",
+        "email": f"test-{unique_id}@example.com",
         "password": "SecurePass123",
     }

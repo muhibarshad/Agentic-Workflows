@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 import pytest
 
@@ -59,23 +62,34 @@ async def test_chat_endpoint_returns_answer(client, user_payload: dict) -> None:
     await client.post("/api/auth/signup", json=user_payload)
     login = await client.post(
         "/api/auth/login",
-        data={
-            "username": user_payload["email"],
-            "password": user_payload["password"],
-        },
+        json={"email": user_payload["email"], "password": user_payload["password"]},
     )
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Fake website (direct DB insert bypass karke) — website_repo mock
-    fake_website = MagicMock()
-    fake_website.id = "00000000-0000-0000-0000-000000000001"
-    fake_website.name = "Test Docs"
-    fake_website.ingestion_status = "completed"
+    website_id = uuid4()
+    chat_id = uuid4()
+    fake_website = SimpleNamespace(
+        id=website_id,
+        name="Test Docs",
+        ingestion_status="completed",
+    )
 
-    fake_result = MagicMock()
-    fake_result.answer = "FastAPI is a modern web framework."
-    fake_result.retrieved_context = "- https://fastapi.tiangolo.com (chunk #0)"
+    fake_result = SimpleNamespace(
+        answer="FastAPI is a modern web framework.",
+        retrieved_context="- https://fastapi.tiangolo.com (chunk #0)",
+    )
+
+    fake_chat = SimpleNamespace(
+        id=chat_id,
+        user_id=uuid4(),
+        website_id=website_id,
+        question="What is FastAPI?",
+        answer="FastAPI is a modern web framework.",
+        retrieved_context=fake_result.retrieved_context,
+        created_at=datetime.now(timezone.utc),
+    )
 
     with (
         patch(
@@ -91,18 +105,13 @@ async def test_chat_endpoint_returns_answer(client, user_payload: dict) -> None:
         patch(
             "app.repositories.chat_repository.ChatRepository.create",
             new_callable=AsyncMock,
-            return_value=MagicMock(
-                id="chat-id-1",
-                question="What is FastAPI?",
-                answer="FastAPI is a modern web framework.",
-                retrieved_context=fake_result.retrieved_context,
-            ),
+            return_value=fake_chat,
         ),
     ):
         response = await client.post(
             "/api/chat",
             json={
-                "website_id": "00000000-0000-0000-0000-000000000001",
+                "website_id": str(website_id),
                 "question": "What is FastAPI?",
             },
             headers=headers,

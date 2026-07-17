@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     # Crawl4AI
     # =====================================================
     max_crawl_depth: int = Field(..., alias="MAX_CRAWL_DEPTH")
+    max_pages_safety_cap: int = Field(..., alias="MAX_PAGES_SAFETY_CAP")
     max_concurrent_requests: int = Field(
         ..., alias="MAX_CONCURRENT_REQUESTS"
     )

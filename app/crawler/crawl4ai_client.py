@@ -21,7 +21,7 @@ class Crawl4AIClient:
     def __init__(self) -> None:
         self._browser_config = BrowserConfig(
             headless=True,
-            verbose=settings.debug,
+            verbose=False,  # Keeping this false to suppress playwright stack trace spam
         )
         self._crawler: AsyncWebCrawler | None = None
 

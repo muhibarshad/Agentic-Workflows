@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import get_logger
 from app.models.chunk import Chunk
 from app.rag.ingestion.metadata import EnrichedChunk
+from app.rag.retrieval.filters import RetrievalFilters, apply_filters
 
 logger = get_logger(__name__)
 
@@ -61,19 +62,21 @@ class PgVectorStore:
     async def similarity_search(
         self,
         query_embedding: list[float],
-        website_id: UUID,
-        top_k: int = 5,
+        filters: RetrievalFilters,
+        top_k: int,
     ) -> list[Chunk]:
         """
-        Cosine distance ke hisaab se sabse relevant chunks dhoondhta
-        hai — sirf isi website ke chunks mein (multi-tenant isolation:
-        Website A ka data kabhi Website B ke query mein mix nahi
-        hona chahiye). Phase 11 (retriever) mein isay use karenge.
+        Returns: top_k chunks, similarity order mein (sabse close pehle).
         """
-        result = await self.session.execute(
+        stmt = (
             select(Chunk)
-            .where(Chunk.website_id == website_id)
             .order_by(Chunk.embedding.cosine_distance(query_embedding))
             .limit(top_k)
         )
-        return list(result.scalars().all())
+
+        stmt = apply_filters(stmt, filters)
+
+        result = await self.session.execute(stmt)
+        chunks = result.scalars().all()
+
+        return chunks

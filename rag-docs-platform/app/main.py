@@ -10,7 +10,7 @@ from app.core.middleware import (
     app_exception_handler,
     unhandled_exception_handler,
 )
-from app.routers import auth, documents
+from app.routers import auth, documents,chat
 
 logger = get_logger(__name__)
 
@@ -56,7 +56,7 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # =====================================================
 app.include_router(auth.router)
 app.include_router(documents.router)
-
+app.include_router(chat.router)
 
 # =====================================================
 # Health Check

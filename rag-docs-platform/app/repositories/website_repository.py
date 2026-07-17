@@ -1,7 +1,5 @@
-from unittest import result
 from uuid import UUID
 
-from openai import base_url
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,9 +73,7 @@ class WebsiteRepository:
         ke liye chahiye (WebsiteListResponse schema mein).
         """
         result = await self.session.execute(
-            select(func.count()).select_from(Website).where(
-                Website.user_id == user_id
-            )
+            select(func.count()).select_from(Website).where(Website.user_id == user_id)
         )
         return result.scalar_one()
 
@@ -106,16 +102,17 @@ class WebsiteRepository:
         await self.session.delete(website)
         await self.session.commit()
         # app/repositories/website_repository.py mein yeh method add karo:
-        
-    async def get_by_user_and_base_url( self, user_id: UUID, base_url: str) -> Website | None:
+
+    async def get_by_user_and_base_url(
+        self, user_id: UUID, base_url: str
+    ) -> Website | None:
         """
-         Check karta hai ke user ne yeh URL pehle se register to nahi kiya.
+        Check karta hai ke user ne yeh URL pehle se register to nahi kiya.
         """
         result = await self.session.execute(
-        select(Website).where(
-            Website.user_id == user_id,
-            Website.base_url == base_url,
+            select(Website).where(
+                Website.user_id == user_id,
+                Website.base_url == base_url,
+            )
         )
-    )
         return result.scalar_one_or_none()
-

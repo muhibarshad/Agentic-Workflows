@@ -11,11 +11,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Agar yahan import nahi kiya to Base.metadata khaali rahega
 # aur alembic ko pata hi nahi chalega ke konse tables banane hain.
 from app.database import Base
-from app.models.user import User
-from app.models.website import Website
-from app.models.page import Page
-from app.models.chat import Chat
-from app.models.chunk import Chunk
+
 # Alembic Config object — yeh alembic.ini ki values ko access deta hai
 config = context.config
 

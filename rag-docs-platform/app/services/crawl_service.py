@@ -1,6 +1,5 @@
 from uuid import UUID
 
-from app.schemas import website
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import DuplicateError, NotFoundError
@@ -8,7 +7,11 @@ from app.core.logging import get_logger
 from app.loaders.website_loader import WebsiteLoader
 from app.repositories.page_repository import PageRepository
 from app.repositories.website_repository import WebsiteRepository
-from app.schemas.website import WebsiteCreateRequest, WebsiteListResponse, WebsiteResponse
+from app.schemas.website import (
+    WebsiteCreateRequest,
+    WebsiteListResponse,
+    WebsiteResponse,
+)
 
 logger = get_logger(__name__)
 
@@ -62,9 +65,7 @@ class CrawlService:
         refreshed = await self.website_repo.get_by_id(website.id)
         return WebsiteResponse.model_validate(refreshed)
 
-    async def recrawl_website(
-        self, website_id: UUID, user_id: UUID
-    ) -> WebsiteResponse:
+    async def recrawl_website(self, website_id: UUID, user_id: UUID) -> WebsiteResponse:
         """
         Existing (already registered) website ko dobara crawl karna —
         jab user content refresh karna chahe. Ownership check
@@ -121,6 +122,7 @@ class CrawlService:
             items=[WebsiteResponse.model_validate(w) for w in websites],
             count=await self.website_repo.count_by_user(user_id),
         )
+
     async def get_website(self, website_id: UUID, user_id: UUID) -> WebsiteResponse:
         website = await self.website_repo.get_by_id_and_user(website_id, user_id)
         if website is None:

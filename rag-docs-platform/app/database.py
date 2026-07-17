@@ -9,7 +9,6 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.config import settings
 
-
 # =====================================================
 # Database Engine
 # =====================================================
@@ -36,6 +35,7 @@ AsyncSessionLocal = async_sessionmaker(
 # Base Model
 # =====================================================
 
+
 class Base(DeclarativeBase):
     """
     Base class for all SQLAlchemy ORM models.
@@ -47,6 +47,7 @@ class Base(DeclarativeBase):
 # =====================================================
 # Dependency
 # =====================================================
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """

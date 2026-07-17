@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  # ── PostgreSQL + pgvector ────────────────────────────────────────────
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: rag_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: rag_docs_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Application ──────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rag_api
+    env_file:
+      - .env
+    environment:
+      # docker network ke andar db ka hostname 'db' hota hai, localhost nahi
+      DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/rag_docs_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Development mein hot-reload ke liye (production mein hata do)
+    volumes:
+      - ./app:/app/app
+
+volumes:
+  postgres_data:

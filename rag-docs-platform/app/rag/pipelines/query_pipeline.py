@@ -82,7 +82,6 @@ class QueryPipeline:
             return "No relevant chunks were retrieved."
 
         lines = [
-            f"- {chunk.source_url} (chunk #{chunk.chunk_index})"
-            for chunk in chunks
+            f"- {chunk.source_url} (chunk #{chunk.chunk_index})" for chunk in chunks
         ]
         return "\n".join(lines)

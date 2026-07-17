@@ -41,9 +41,7 @@ class ChatRepository:
         return chat
 
     async def get_by_id(self, chat_id: UUID) -> Chat | None:
-        result = await self.session.execute(
-            select(Chat).where(Chat.id == chat_id)
-        )
+        result = await self.session.execute(select(Chat).where(Chat.id == chat_id))
         return result.scalar_one_or_none()
 
     async def list_by_website(

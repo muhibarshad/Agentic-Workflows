@@ -28,7 +28,9 @@ class UserRepository:
 
         self.session.add(user)
         await self.session.commit()
-        await self.session.refresh(user)  # DB-generated fields (id, created_at) load karne ke liye
+        await self.session.refresh(
+            user
+        )  # DB-generated fields (id, created_at) load karne ke liye
 
         return user
 
@@ -38,18 +40,14 @@ class UserRepository:
         karta hai — exception raise karna service layer ki
         responsibility hai, repository ki nahi.
         """
-        result = await self.session.execute(
-            select(User).where(User.id == user_id)
-        )
+        result = await self.session.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
     async def get_by_email(self, email: str) -> User | None:
         """
         Login aur duplicate-signup check dono ke liye use hoga.
         """
-        result = await self.session.execute(
-            select(User).where(User.email == email)
-        )
+        result = await self.session.execute(select(User).where(User.email == email))
         return result.scalar_one_or_none()
 
     async def exists_by_email(self, email: str) -> bool:
@@ -57,9 +55,7 @@ class UserRepository:
         Sirf existence check karna ho (poora object nahi chahiye)
         to yeh lighter query use hogi — signup ke duplicate check mein.
         """
-        result = await self.session.execute(
-            select(User.id).where(User.email == email)
-        )
+        result = await self.session.execute(select(User.id).where(User.email == email))
         return result.scalar_one_or_none() is not None
 
     async def update(self, user: User, **kwargs) -> User:

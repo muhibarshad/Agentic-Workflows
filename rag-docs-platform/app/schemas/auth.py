@@ -3,10 +3,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 
-
 # =====================================================
 # Request Schemas (client se aane wala data)
 # =====================================================
+
 
 class UserSignupRequest(BaseModel):
     """
@@ -41,6 +41,7 @@ class UserLoginRequest(BaseModel):
 # =====================================================
 # Response Schemas (client ko wapas jaane wala data)
 # =====================================================
+
 
 class UserResponse(BaseModel):
     """

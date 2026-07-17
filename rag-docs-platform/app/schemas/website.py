@@ -3,10 +3,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, ConfigDict, HttpUrl, field_validator
 
-
 # =====================================================
 # Request Schemas
 # =====================================================
+
 
 class WebsiteCreateRequest(BaseModel):
     """
@@ -39,6 +39,7 @@ class WebsiteUpdateRequest(BaseModel):
 # Response Schemas
 # =====================================================
 
+
 class WebsiteResponse(BaseModel):
     """
     Single website ki full detail.
@@ -50,7 +51,7 @@ class WebsiteResponse(BaseModel):
     base_url: str
     total_pages: int
     created_at: datetime
-    ingestion_status: str 
+    ingestion_status: str
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

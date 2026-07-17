@@ -16,11 +16,13 @@ if TYPE_CHECKING:
     from app.models.page import Page
     from app.models.user import User
 
+
 class IngestionStatus(str, Enum):
     PENDING = "pending"
     PROCESSING = "processing"
     COMPLETED = "completed"
     FAILED = "failed"
+
 
 class Website(Base):
     __tablename__ = "websites"

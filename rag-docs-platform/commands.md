@@ -596,8 +596,20 @@ pytest
 black .
 
 # Lint
-ruff check .
+ruff check . --fix
 
 # Docker
 docker compose up -d
 ```
+
+uv add --dev pytest pytest-asyncio httpx aiosqlite
+
+# Sab tests chalao
+uv run pytest tests/ -v
+
+# Specific file
+uv run pytest tests/test_auth.py -v
+
+# Coverage ke saath (optional)
+uv add --dev pytest-cov
+uv run pytest tests/ --cov=app --cov-report=term-missing

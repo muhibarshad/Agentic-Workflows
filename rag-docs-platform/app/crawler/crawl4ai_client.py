@@ -8,12 +8,6 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Safety cap — deep crawl ko kabhi bhi infinite pages crawl nahi karne
-# dena, chahe website kitni bhi bari ho. .env mein abhi yeh setting
-# nahi hai, isliye hardcoded rakha hai — baad mein MAX_CRAWL_PAGES 
-# naam se config mein add kar sakte ho.
-MAX_PAGES_SAFETY_CAP = 200
-
 
 class Crawl4AIClient:
     """
@@ -60,7 +54,7 @@ class Crawl4AIClient:
         deep_crawl_strategy = BFSDeepCrawlStrategy(
             max_depth=settings.max_crawl_depth,
             include_external=False,  # sirf isi domain ke andar raho
-            max_pages=MAX_PAGES_SAFETY_CAP,
+            max_pages=settings.max_pages_safety_cap,
         )
 
         run_config = CrawlerRunConfig(
@@ -74,6 +68,7 @@ class Crawl4AIClient:
         logger.info(
             f"Deep crawl starting: {base_url} "
             f"(depth={settings.max_crawl_depth}, "
+            f"max_pages={settings.max_pages_safety_cap}, "
             f"concurrency={settings.max_concurrent_requests})"
         )
 

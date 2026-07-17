@@ -9,11 +9,14 @@ async def test_signup(client: AsyncClient, user_payload: dict) -> None:
     response = await client.post("/api/auth/signup", json=user_payload)
     assert response.status_code == 201
     data = response.json()
-    assert data["email"] == user_payload["email"]
-    assert "id" in data
+    # Signup ab token return karta hai like login
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+    assert data["user"]["email"] == user_payload["email"]
+    assert "id" in data["user"]
     # Password hash kabhi response mein nahi aana chahiye
-    assert "password" not in data
-    assert "password_hash" not in data
+    assert "password" not in data["user"]
+    assert "password_hash" not in data["user"]
 
 
 @pytest.mark.asyncio
@@ -28,10 +31,7 @@ async def test_login_success(client: AsyncClient, user_payload: dict) -> None:
     await client.post("/api/auth/signup", json=user_payload)
     response = await client.post(
         "/api/auth/login",
-        data={
-            "username": user_payload["email"],
-            "password": user_payload["password"],
-        },
+        json={"email": user_payload["email"], "password": user_payload["password"]},
     )
     assert response.status_code == 200
     data = response.json()
@@ -44,7 +44,7 @@ async def test_login_wrong_password(client: AsyncClient, user_payload: dict) -> 
     await client.post("/api/auth/signup", json=user_payload)
     response = await client.post(
         "/api/auth/login",
-        data={"username": user_payload["email"], "password": "WrongPass"},
+        json={"email": user_payload["email"], "password": "WrongPass"},
     )
     assert response.status_code == 401
 
@@ -60,10 +60,7 @@ async def test_me_returns_current_user(client: AsyncClient, user_payload: dict) 
     await client.post("/api/auth/signup", json=user_payload)
     login = await client.post(
         "/api/auth/login",
-        data={
-            "username": user_payload["email"],
-            "password": user_payload["password"],
-        },
+        json={"email": user_payload["email"], "password": user_payload["password"]},
     )
     token = login.json()["access_token"]
     response = await client.get(

@@ -62,10 +62,7 @@ async def test_crawl_service_saves_pages(client, user_payload: dict) -> None:
     await client.post("/api/auth/signup", json=user_payload)
     login = await client.post(
         "/api/auth/login",
-        data={
-            "username": user_payload["email"],
-            "password": user_payload["password"],
-        },
+        json={"email": user_payload["email"], "password": user_payload["password"]},
     )
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}

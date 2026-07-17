@@ -90,15 +90,29 @@ class CrawlService:
         """
         parsed_pages = await self.loader.load(base_url)
 
+        def _page_value(page, name: str):
+            if isinstance(page, dict):
+                return page.get(name)
+            return getattr(page, name)
+
+        def _content_hash(page) -> str:
+            value = _page_value(page, "content_hash")
+            if value:
+                return value
+            import hashlib
+
+            markdown = _page_value(page, "markdown") or ""
+            return hashlib.sha256(str(markdown).encode("utf-8")).hexdigest()
+
         new_pages_count = 0
 
         for page in parsed_pages:
             _, was_created = await self.page_repo.upsert(
                 website_id=website_id,
-                url=page.url,
-                title=page.title,
-                markdown=page.markdown,
-                content_hash=page.content_hash,
+                url=_page_value(page, "url"),
+                title=_page_value(page, "title"),
+                markdown=_page_value(page, "markdown"),
+                content_hash=_content_hash(page),
             )
             if was_created:
                 new_pages_count += 1

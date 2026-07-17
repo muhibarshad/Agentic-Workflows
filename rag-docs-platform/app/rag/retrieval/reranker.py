@@ -1,65 +1,102 @@
 from __future__ import annotations
 
-import re
+import asyncio
+from functools import lru_cache
 
+from sentence_transformers import CrossEncoder
+
+from app.core.logging import get_logger
 from app.models.chunk import Chunk
 
-_WORD_RE = re.compile(r"[a-zA-Z0-9]+")
+logger = get_logger(__name__)
+
+# ── Model choice ───────────────────────────────────────────────────────
+# bge-reranker-base   → 270MB, fast, production default       ✅ use this
+# bge-reranker-large  → 560MB, more accurate, slower          (upgrade path)
+# bge-reranker-v2-m3  → multilingual, if docs are mixed-lang  (upgrade path)
+_MODEL_NAME = "BAAI/bge-reranker-base"
 
 
-def _tokenize(text: str) -> set[str]:
-    return {word.lower() for word in _WORD_RE.findall(text)}
-
-
-def _lexical_overlap_score(query_tokens: set[str], chunk_content: str) -> float:
+@lru_cache(maxsize=1)
+def _get_reranker() -> CrossEncoder:
     """
-    Kitne query words is chunk mein directly mojood hain. Yeh signal
-    tab kaam aata hai jab vector similarity do chunks ke beech close
-    ho, lekin sirf ek mein actual matching keywords hon (jaise exact
-    function/config names — jo embeddings kabhi kabhi "smooth" kar
-    dete hain aur exact match ki ahmiyat kam kar dete hain).
+    Singleton — model ek baar load hota hai process lifetime mein.
+    CrossEncoder load karna ~2-5s leti hai first time (weights disk
+    se memory mein load hoti hain). Har request pe yeh karna
+    unacceptable latency hai — isliye lru_cache se permanently cache.
+
+    device auto-detect: CUDA available hai to GPU, warna CPU.
     """
-    if not query_tokens:
-        return 0.0
+    logger.info(f"Loading BGE reranker model: {_MODEL_NAME}")
+    reranker = CrossEncoder(
+        _MODEL_NAME,
+        max_length=512,  # BGE hard limit — longer chunks yahan truncate honge
+        # isliye chunker ka chunk_size <= 400 tokens rakhna
+        # (512 tokens = ~400 words = safe zone)
+    )
+    logger.info("BGE reranker loaded successfully")
+    return reranker
 
-    chunk_tokens = _tokenize(chunk_content)
-    overlap = len(query_tokens & chunk_tokens)
 
-    return overlap / len(query_tokens)
-
-
-def rerank_chunks(query: str, chunks: list[Chunk], top_k: int) -> list[Chunk]:
+def _rerank_sync(query: str, chunks: list[Chunk], top_k: int) -> list[Chunk]:
     """
-    Vector similarity se aaye candidates ko lexical overlap ke saath
-    combine karke re-score karta hai, phir top_k tak trim karta hai.
+    Blocking sync implementation — CrossEncoder.predict() CPU-bound
+    hai (ya GPU-bound), isliye yeh directly async event loop mein
+    nahi chalana chahiye.
 
-    NOTE (production upgrade path): Zyada accurate reranking chahiye
-    ho to is function ke andar ka logic ek cross-encoder model
-    (sentence-transformers 'ms-marco-MiniLM') ya hosted API (Cohere
-    Rerank, Jina Reranker) se replace kiya ja sakta hai — function
-    ka interface (query, chunks, top_k) -> chunks same rahega,
-    isliye query_pipeline.py ko kuch badalna nahi paregi.
+    CrossEncoder kya karta hai internally:
+    - [query, chunk] pair ko ek saath encode karta hai (sirf ek BERT
+      forward pass) — isliye yeh bi-encoder (embeddings) se zyada
+      accurate hai: query aur document ke beech interaction explicitly
+      model kiya jata hai, separately nahi.
+    - Output: scalar relevance score per pair (higher = more relevant)
+    - Sorting: descending score order mein, phir top_k slice.
     """
     if not chunks:
         return []
 
-    query_tokens = _tokenize(query)
-    total = len(chunks)
-    scored: list[tuple[float, Chunk]] = []
+    reranker = _get_reranker()
 
-    for rank, chunk in enumerate(chunks):
-        # Vector store se chunks already similarity order mein aate
-        # hain (index 0 = sabse close). Us order ko score mein convert
-        # karte hain taake lexical overlap ise poori tarah override
-        # na kar de.
-        vector_rank_score = (total - rank) / total  # 1.0 (best) → ~0 (worst)
-        lexical_score = _lexical_overlap_score(query_tokens, chunk.content)
+    # CrossEncoder expect karta hai list of [query, document] pairs
+    pairs = [[query, chunk.content] for chunk in chunks]
 
-        # Vector similarity ko zyada weight (0.7), lexical overlap
-        # ko boost/tie-breaker ke roop mein (0.3)
-        combined_score = (0.7 * vector_rank_score) + (0.3 * lexical_score)
-        scored.append((combined_score, chunk))
+    # predict() → list[float], same order as pairs
+    scores: list[float] = reranker.predict(pairs, show_progress_bar=False)
 
-    scored.sort(key=lambda pair: pair[0], reverse=True)
+    scored = sorted(
+        zip(scores, chunks),
+        key=lambda pair: pair[0],
+        reverse=True,
+    )
+
+    logger.info(
+        f"Reranked {len(chunks)} candidates → top {top_k} selected "
+        f"(top score: {scored[0][0]:.4f})"
+    )
 
     return [chunk for _, chunk in scored[:top_k]]
+
+
+async def rerank_chunks(
+    query: str,
+    chunks: list[Chunk],
+    top_k: int,
+) -> list[Chunk]:
+    """
+    Async wrapper — FastAPI ka event loop block na ho isliye
+    CPU-bound reranking ko thread pool mein bhejte hain.
+
+    run_in_executor(None, ...) = default ThreadPoolExecutor use karo.
+    Yeh asyncio ka standard pattern hai sync/blocking code ko async
+    context mein safely chalane ke liye.
+
+    query_pipeline.py mein: await rerank_chunks(...)
+    """
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        None,  # default thread pool
+        _rerank_sync,  # sync function
+        query,
+        chunks,
+        top_k,
+    )

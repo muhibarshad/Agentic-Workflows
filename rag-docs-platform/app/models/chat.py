@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.user import User
     from app.models.website import Website
 
+
 class Chat(Base):
     __tablename__ = "chats"
 

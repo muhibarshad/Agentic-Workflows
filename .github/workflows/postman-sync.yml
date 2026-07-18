@@ -1,0 +1,86 @@
+name: API Postman Sync Validation
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-sync:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: rag_docs_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Create Virtual Environment and Install Dependencies
+        run: |
+          uv venv
+          uv pip install -r pyproject.toml
+
+      - name: Set Environment Variables
+        run: |
+          cp .env.example .env || true
+          echo "DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/rag_docs_db" >> .env
+          echo "REDIS_URL=redis://localhost:6379/0" >> .env
+
+      - name: Setup Database Tables
+        run: |
+          .venv/bin/python -m app.database.init_db || true
+          # Note: Add migration command here if using alembic
+
+      - name: Run FastAPI in Background
+        run: |
+          .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          # Give it a few seconds to start up
+          sleep 5
+
+      - name: Test FastAPI Health
+        run: |
+          curl -f http://127.0.0.1:8000/health
+
+      - name: Run Postman Collection Sync
+        run: |
+          make postman-sync
+
+      - name: Verify No Out-of-sync Changes in Git
+        run: |
+          git status
+          # Verify that RAG_Docs_Platform.postman_collection.json has no uncommitted differences
+          # If a developer modified a route but forgot to run `make postman-sync` locally, this will fail the CI check.
+          git diff --exit-code api-testing/RAG_Docs_Platform.postman_collection.json || (echo "❌ Errors: Generated Postman collection is out of sync with FastAPI routes. Run 'make postman-sync' locally and commit the changes." && exit 1)

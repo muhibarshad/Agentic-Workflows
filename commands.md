@@ -614,10 +614,8 @@ uv run pytest tests/test_auth.py -v
 uv add --dev pytest-cov
 uv run pytest tests/ --cov=app --cov-report=term-missing
 
-Taleem e mumkin IT, Personality Development & Communication Skills
+# Terminal 1 — FastAPI
+uv run uvicorn app.main:app --reload
 
-Apr 2022 – Apr 2023
-
-Activities and societies: Project Management Skills,Interview Skills, Communication Skills, presentation skills, Personality Development.
-
-This is a Personality and Educational skill building program offered by Qasim Ali Shah Foundation.
+# Terminal 2 — ARQ worker
+uv run arq app.worker.tasks.WorkerSettings

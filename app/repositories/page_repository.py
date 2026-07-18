@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.page import Page
@@ -62,6 +62,12 @@ class PageRepository:
             .offset(offset)
         )
         return list(result.scalars().all())
+
+    async def count_by_website(self, website_id: UUID) -> int:
+        result = await self.session.execute(
+            select(func.count()).select_from(Page).where(Page.website_id == website_id)
+        )
+        return result.scalar_one()
 
     async def upsert(
         self,

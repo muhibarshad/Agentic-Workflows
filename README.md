@@ -102,23 +102,27 @@ Server will be available at `http://localhost:8000`
 ```
 POST   /api/auth/signup          → Register user (returns token)
 POST   /api/auth/login           → Login (returns token + user data)
-GET    /api/auth/me              → Get current user profile
+GET    /api/auth/me                        → Get current user profile
 ```
 
-### Websites
+### Websites & Pages
 
 ```
-POST   /api/documents            → Register & crawl website
-GET    /api/documents            → List user's websites
-GET    /api/documents/{id}       → Get website details
-POST   /api/documents/{id}/recrawl → Refresh website crawl
+POST   /api/documents/websites             → Register a new website (DB record only)
+GET    /api/documents/websites             → List user's registered websites
+GET    /api/documents/websites/{id}        → Get website details
+GET    /api/documents/websites/{id}/pages  → List pages for a website (Paginated: ?limit=20&offset=0)
+POST   /api/documents/websites/{id}/crawl  → Queue background crawl job
+POST   /api/documents/websites/{id}/ingest → Queue background ingestion job
+POST   /api/documents/websites/{id}/pipeline → Queue background crawl + ingest job
+GET    /api/documents/jobs/{job_id}        → Check background job status
 ```
 
 ### Chat
 
 ```
-POST   /api/chat                 → Ask question (RAG retrieval + LLM response)
-GET    /api/chat                 → Get chat history
+POST   /api/chat                           → Ask question (RAG retrieval + LLM response)
+GET    /api/chat/websites/{id}/history     → Get chat history for a website (Paginated)
 ```
 
 ## 📦 Project Structure
@@ -272,23 +276,18 @@ docker run -p 8000:8000 --env-file .env rag-docs-platform
 
 ## 🔐 Security
 
-- **JWT Authentication** — Secure token-based auth
-- **Password Hashing** — bcrypt with salt
-- **User Isolation** — Each user's data is isolated
-- **CORS Enabled** — Configurable in middleware
-- **Rate Limiting** — Can be added via fastapi-limiter
+- **JWT Authentication** — Secure token-based authentication using python-jose
+- **Password Hashing** — Argon2 algorithm with pwdlib (recommended setup)
+- **User Isolation** — Ownership check on every website and query data access
+- **CORS Configured** — CORS origins, headers, credentials, and methods configured via application settings
+- **Rate Limiting** — In-memory sliding-window IP rate limiter implemented to protect API routes (configurable requests-per-minute target)
 
 ## 📊 Performance Considerations
 
 ### Current Implementation
-- Synchronous website crawling (in HTTP request)
-- Good for small sites, but timeouts on large crawls
-
-### Production Recommendation
-- Move crawling to **background jobs** (Celery/arq)
-- Add **Redis caching** for frequently accessed RAG context
-- Implement **pagination** for large result sets
-- Add **database indexes** on frequently queried columns
+- **Concurrent Ingestion** — Pages are chunked, and embeddings are retrieved concurrently using `asyncio.gather` (network optimization) during background tasks before saving sequentially to prevent database session collision.
+- **Asynchronous Background Jobs** — Long-running crawling and embedding generation offloaded to an asynchronous ARQ worker.
+- **Pagination** — Implemented on page lists and history lists using `limit` and `offset` filters to scale up database retrieval query limits.
 
 ## 🚨 Common Issues
 

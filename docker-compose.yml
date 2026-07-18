@@ -19,6 +19,17 @@ services:
       timeout: 5s
       retries: 5
 
+  # ── Redis ────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: rag_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
   # ── FastAPI Application ──────────────────────────────────────────────
   api:
     build:
@@ -30,30 +41,19 @@ services:
     environment:
       # docker network ke andar db ka hostname 'db' hota hai, localhost nahi
       DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/rag_docs_db
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
-      redis:           # ← yeh add karo
+      redis:
         condition: service_healthy
     # Development mein hot-reload ke liye (production mein hata do)
     volumes:
       - ./app:/app/app
 
-volumes:
-  postgres_data:
-  
-  redis:
-    image: redis:7-alpine
-    container_name: rag_redis
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      retries: 5
-      
+  # ── Background Worker ───────────────────────────────────────────────
   worker:
     build:
       context: .
@@ -70,3 +70,6 @@ volumes:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+volumes:
+  postgres_data:

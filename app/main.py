@@ -11,6 +11,8 @@ from app.core.middleware import (
     unhandled_exception_handler,
 )
 from app.routers import auth, documents, chat
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.rate_limiter import RateLimitMiddleware
 
 logger = get_logger(__name__)
 
@@ -41,7 +43,17 @@ app = FastAPI(
 # =====================================================
 # Middleware
 # =====================================================
+
+
 app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=settings.cors_allow_credentials,
+    allow_methods=settings.cors_allow_methods,
+    allow_headers=settings.cors_allow_headers,
+)
 
 
 # =====================================================

@@ -67,6 +67,44 @@ class Settings(BaseSettings):
     max_concurrent_requests: int = Field(..., alias="MAX_CONCURRENT_REQUESTS")
 
     # =====================================================
+    # CORS
+    # =====================================================
+    cors_origins: list[str] = Field(
+        default=["http://localhost:3000", "http://localhost:5173"],
+        alias="CORS_ORIGINS",
+    )
+    cors_allow_methods: list[str] = Field(
+        default=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        alias="CORS_ALLOW_METHODS",
+    )
+    cors_allow_headers: list[str] = Field(
+        default=["*"],
+        alias="CORS_ALLOW_HEADERS",
+    )
+    cors_allow_credentials: bool = Field(
+        default=True,
+        alias="CORS_ALLOW_CREDENTIALS",
+    )
+
+    # =====================================================
+    # Rate Limiting
+    # =====================================================
+    rate_limit_per_minute: int = Field(
+        default=60,
+        alias="RATE_LIMIT_PER_MINUTE",
+    )
+    
+    rate_limit_skip_paths: list[str] = Field(
+    default=[
+        "/health",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+    ],
+    alias="RATE_LIMIT_SKIP_PATHS",
+)
+
+    # =====================================================
     # Logging
     # =====================================================
     log_level: str = Field(..., alias="LOG_LEVEL")

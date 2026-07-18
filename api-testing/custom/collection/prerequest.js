@@ -1,4 +1,14 @@
-// ── Collection-level Pre-request ─────────────────────────────────────
-// Runs before EVERY request in this collection.
-// Nothing needed here — per-request auth is handled by collection auth.
-// Add global setup logic here if needed in the future.
+/**
+ * Collection-level Pre-request Script
+ *
+ * Runs before every request in the collection.
+ *
+ * Reserved for future global logic such as:
+ * - Request correlation IDs
+ * - Dynamic timestamps
+ * - Global logging
+ * - Shared variables
+ * - Feature flags
+ *
+ * Currently no global setup is required.
+ */

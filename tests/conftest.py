@@ -56,3 +56,14 @@ def user_payload() -> dict:
         "email": f"test-{unique_id}@example.com",
         "password": "SecurePass123",
     }
+
+
+@pytest.fixture(autouse=True, scope="session")
+def disable_huggingface_download():
+    """
+    Prevents tests from attempting to download sentence-transformer models from HuggingFace,
+    which makes the test suite extremely slow or hang completely.
+    """
+    from unittest.mock import patch
+    with patch("app.rag.retrieval.reranker.CrossEncoder", side_effect=RuntimeError("Offline mode")):
+        yield

@@ -64,10 +64,53 @@ class IngestionPipeline:
 
     async def ingest_pages(self, pages: list[Page]) -> int:
         """
-        Ek website ke saare pages ko sequentially ingest karta hai.
+        Ek website ke saare pages ko concurrently ingest karta hai (embeddings fetch
+        karna concurrent hai, jabke database writes safe sequential chain mein hain).
         Returns: total chunks created.
         """
-        total_chunks = 0
+        import asyncio
+
+        # 1. Sabhi pages ko chunk aur prepare karein
+        prepared_pages = []
         for page in pages:
-            total_chunks += await self.ingest_page(page)
+            cleaned_text = clean_markdown(page.markdown)
+            if not cleaned_text.strip():
+                logger.warning(f"Page has no content after cleaning: {page.url}")
+                continue
+
+            raw_chunks = chunk_text(cleaned_text)
+            if not raw_chunks:
+                logger.warning(f"Page produced no chunks: {page.url}")
+                continue
+
+            enriched_chunks = build_chunks_metadata(
+                website_id=page.website_id,
+                page_id=page.id,
+                source_url=page.url,
+                title=page.title,
+                chunks=raw_chunks,
+            )
+            prepared_pages.append((page, enriched_chunks))
+
+        if not prepared_pages:
+            return 0
+
+        # 2. Embeddings ki production concurrent asyncio.gather se karein (network bottleneck optimization)
+        async def _embed_page_chunks(enriched_chunks):
+            texts = [chunk.content for chunk in enriched_chunks]
+            return await embed_texts(texts)
+
+        embedding_tasks = [
+            _embed_page_chunks(enriched) for _, enriched in prepared_pages
+        ]
+        all_embeddings = await asyncio.gather(*embedding_tasks)
+
+        # 3. Chunks aur embeddings database mein write karein sequentially (DB session collision se bachne ke liye)
+        total_chunks = 0
+        for (page, enriched_chunks), embeddings in zip(prepared_pages, all_embeddings):
+            await self.vector_store.delete_by_page_id(page.id)
+            await self.vector_store.add_chunks(enriched_chunks, embeddings)
+            total_chunks += len(enriched_chunks)
+            logger.info(f"Ingested page {page.url}: {len(enriched_chunks)} chunks")
+
         return total_chunks

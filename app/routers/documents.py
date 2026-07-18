@@ -4,7 +4,7 @@ from uuid import UUID
 
 from arq import create_pool
 from arq.connections import RedisSettings
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.config import settings
 from app.dependencies import CurrentUser, DbSession
@@ -61,16 +61,21 @@ async def get_website(
 
 @router.get("/websites/{website_id}/pages", response_model=PageListResponse)
 async def list_pages(
-    website_id: UUID, current_user: CurrentUser, db: DbSession
+    website_id: UUID,
+    current_user: CurrentUser,
+    db: DbSession,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> PageListResponse:
     service = CrawlService(db)
     await service.get_website(website_id, current_user.id)   # ownership check
 
     page_repo = PageRepository(db)
-    pages = await page_repo.list_by_website(website_id, limit=100, offset=0)
+    pages = await page_repo.list_by_website(website_id, limit=limit, offset=offset)
+    count = await page_repo.count_by_website(website_id)
     return PageListResponse(
         items=[PageResponse.model_validate(p) for p in pages],
-        count=len(pages),
+        count=count,
     )
 
 

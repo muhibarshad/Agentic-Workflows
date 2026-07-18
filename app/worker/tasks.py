@@ -5,6 +5,13 @@ from uuid import UUID
 from app.core.logging import get_logger
 from app.database import AsyncSessionLocal
 
+# Force-import SQLAlchemy models to populate the declarative registry
+from app.models.user import User
+from app.models.website import Website
+from app.models.page import Page
+from app.models.chunk import Chunk
+from app.models.chat import Chat
+
 logger = get_logger(__name__)
 
 

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     app_name: str = Field(..., alias="APP_NAME")
     app_env: str = Field(..., alias="APP_ENV")
     debug: bool = Field(..., alias="DEBUG")
+    
 
     # =====================================================
     # Server
@@ -26,7 +27,8 @@ class Settings(BaseSettings):
     # Database
     # =====================================================
     database_url: str = Field(..., alias="DATABASE_URL")
-
+    redis_url: str = Field(..., alias="REDIS_URL")
+    
     # =====================================================
     # Authentication
     # =====================================================

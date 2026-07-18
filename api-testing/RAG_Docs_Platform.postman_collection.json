@@ -237,23 +237,11 @@
     },
     {
       "name": "🌐 Documents — Websites",
-      "description": "Website registration, crawling, re-crawling, and ingestion endpoints.",
+      "description": "Website registration, async crawling, async ingestion, and pipeline tracking.",
       "item": [
         {
-          "name": "Create & Crawl Website",
+          "name": "Create Website (Record Only)",
           "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const token = pm.environment.get('access_token');",
-                  "if (!token) {",
-                  "    console.error('❌ access_token missing — run Login first!');",
-                  "}"
-                ]
-              }
-            },
             {
               "listen": "test",
               "script": {
@@ -261,7 +249,6 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "    const json = pm.response.json();",
-                  "    // Save website_id for subsequent requests",
                   "    pm.environment.set('website_id', json.id);",
                   "    console.log('✅ website_id saved:', json.id);",
                   "",
@@ -271,7 +258,6 @@
                   "    pm.test('Response has id and base_url', function () {",
                   "        pm.expect(json).to.have.property('id');",
                   "        pm.expect(json).to.have.property('base_url');",
-                  "        pm.expect(json).to.have.property('ingestion_status');",
                   "    });",
                   "}"
                 ]
@@ -310,7 +296,7 @@
               "host": ["{{base_url}}"],
               "path": ["api", "documents", "websites"]
             },
-            "description": "**Register a new website and trigger a crawl.**\n\n### Auth\nRequires Bearer token.\n\n### Request Body (WebsiteCreateRequest)\n| Field | Type | Rules |\n|-------|------|-------|\n| `name` | string | min 2, max 255 chars |\n| `base_url` | string (HttpUrl) | valid URL — trailing `/` is stripped |\n\n### Response (201) — WebsiteResponse\nReturns the created website object with `ingestion_status`.\n\n> 💾 `website_id` is auto-saved to the environment for downstream requests."
+            "description": "**Register a new website object in the database.**\n\nNo crawling is triggered yet. Use `/crawl` or `/pipeline` to start the actual processing."
           },
           "response": []
         },
@@ -353,25 +339,13 @@
               "host": ["{{base_url}}"],
               "path": ["api", "documents", "websites"]
             },
-            "description": "**List all websites registered by the current user.**\n\n### Auth\nRequires Bearer token.\n\n### Response (200) — WebsiteListResponse\n```json\n{\n  \"items\": [ ...WebsiteResponse ],\n  \"count\": 1\n}\n```"
+            "description": "**List all websites registered by the current user.**"
           },
           "response": []
         },
         {
           "name": "Get Website by ID",
           "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const wid = pm.environment.get('website_id');",
-                  "if (!wid) {",
-                  "    console.warn('⚠️  website_id not set. Run \"Create & Crawl Website\" first.');",
-                  "}"
-                ]
-              }
-            },
             {
               "listen": "test",
               "script": {
@@ -406,88 +380,13 @@
               "host": ["{{base_url}}"],
               "path": ["api", "documents", "websites", "{{website_id}}"]
             },
-            "description": "**Get details of a single website by its UUID.**\n\n### Auth\nRequires Bearer token.\n\n### Path Parameters\n| Param | Value |\n|-------|-------|\n| `website_id` | `{{website_id}}` (auto-filled from environment) |\n\n### Response (200) — WebsiteResponse"
-          },
-          "response": []
-        },
-        {
-          "name": "Re-Crawl Website",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const wid = pm.environment.get('website_id');",
-                  "if (!wid) {",
-                  "    console.warn('⚠️  website_id not set. Run \"Create & Crawl Website\" first.');",
-                  "}"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Website re-crawl response has id', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('id');",
-                  "    pm.expect(json).to.have.property('total_pages');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/recrawl",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites", "{{website_id}}", "recrawl"]
-            },
-            "description": "**Re-crawl an existing website** — useful when the site's content has changed.\n\n### Auth\nRequires Bearer token.\n\n### Path Parameters\n| Param | Value |\n|-------|-------|\n| `website_id` | `{{website_id}}` |\n\n### Request Body\nNo body required.\n\n### Response (200) — WebsiteResponse"
+            "description": "**Get details of a single website by its UUID.**"
           },
           "response": []
         },
         {
           "name": "List Pages for a Website",
           "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const wid = pm.environment.get('website_id');",
-                  "if (!wid) {",
-                  "    console.warn('⚠️  website_id not set.');",
-                  "}"
-                ]
-              }
-            },
             {
               "listen": "test",
               "script": {
@@ -500,14 +399,7 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json).to.have.property('items');",
                   "    pm.expect(json).to.have.property('count');",
-                  "});",
-                  "",
-                  "// Auto-save first page_id if available",
-                  "const json = pm.response.json();",
-                  "if (json.items && json.items.length > 0) {",
-                  "    pm.environment.set('page_id', json.items[0].id);",
-                  "    console.log('✅ page_id saved:', json.items[0].id);",
-                  "}"
+                  "});"
                 ]
               }
             }
@@ -530,39 +422,27 @@
               "host": ["{{base_url}}"],
               "path": ["api", "documents", "websites", "{{website_id}}", "pages"]
             },
-            "description": "**List all crawled pages** for a website (max 100, no pagination params yet).\n\n### Auth\nRequires Bearer token. Ownership is verified — you cannot view another user's pages.\n\n### Path Parameters\n| Param | Value |\n|-------|-------|\n| `website_id` | `{{website_id}}` |\n\n### Response (200) — PageListResponse\n```json\n{\n  \"items\": [ ...PageResponse ],\n  \"count\": 42\n}\n```\nNote: `markdown` field is excluded from list responses for performance."
+            "description": "**List crawled pages for a website.**"
           },
           "response": []
         },
         {
-          "name": "Ingest Website (RAG Pipeline)",
+          "name": "Trigger Async Crawl",
           "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const wid = pm.environment.get('website_id');",
-                  "if (!wid) {",
-                  "    console.warn('⚠️  website_id not set. Crawl first, then ingest.');",
-                  "}",
-                  "console.log('ℹ️  Ingestion may take some time depending on the number of pages...');"
-                ]
-              }
-            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('ingestion_status is updated', function () {",
+                  "if (pm.response.code === 202) {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('ingestion_status');",
-                  "    console.log('Ingestion status:', json.ingestion_status);",
-                  "});"
+                  "    pm.environment.set('job_id', json.job_id);",
+                  "    console.log('✅ job_id saved:', json.job_id);",
+                  "",
+                  "    pm.test('Returns 202 Accepted', function () {",
+                  "        pm.response.to.have.status(202);",
+                  "    });",
+                  "}"
                 ]
               }
             }
@@ -580,21 +460,140 @@
             },
             "method": "POST",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/crawl",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "websites", "{{website_id}}", "crawl"]
             },
+            "description": "**Trigger async crawling for the website pages.**\n\nReturns a reference `job_id` to poll status."
+          },
+          "response": []
+        },
+        {
+          "name": "Trigger Async Ingest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set('job_id', json.job_id);",
+                  "    console.log('✅ job_id saved:', json.job_id);",
+                  "",
+                  "    pm.test('Returns 202 Accepted', function () {",
+                  "        pm.response.to.have.status(202);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
             "url": {
               "raw": "{{base_url}}/api/documents/websites/{{website_id}}/ingest",
               "host": ["{{base_url}}"],
               "path": ["api", "documents", "websites", "{{website_id}}", "ingest"]
             },
-            "description": "**Run the RAG ingestion pipeline** for all crawled pages of a website.\n\nThis chunks the page content, creates embeddings, and stores them in the vector store so the website's docs can be queried via the `/api/chat` endpoint.\n\n### Auth\nRequires Bearer token.\n\n### Path Parameters\n| Param | Value |\n|-------|-------|\n| `website_id` | `{{website_id}}` |\n\n### Request Body\nNo body required.\n\n### Response (200) — WebsiteResponse\nReturns the updated website with `ingestion_status` reflecting the pipeline result.\n\n### Workflow\n```\nCreate Website (crawl) → List Pages → Ingest → Chat\n```"
+            "description": "**Trigger async RAG ingestion pipeline (chunking, embedding, pgvector) for crawled pages.**\n\nReturns `job_id`."
+          },
+          "response": []
+        },
+        {
+          "name": "Trigger Full Pipeline",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set('job_id', json.job_id);",
+                  "    console.log('✅ job_id saved:', json.job_id);",
+                  "",
+                  "    pm.test('Returns 202 Accepted', function () {",
+                  "        pm.response.to.have.status(202);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/pipeline",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "websites", "{{website_id}}", "pipeline"]
+            },
+            "description": "**Trigger crawl + ingest chained full pipeline asynchronously.**\n\nReturns `job_id`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Job Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Job has status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('status');",
+                  "    console.log('Job status:', json.status, '| Result:', json.result);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/jobs/{{job_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "jobs", "{{job_id}}"]
+            },
+            "description": "**Poll the progress of background job using its ID.**\n\nWill show status (`queued`, `in_progress`, `complete`, `failed`) and return total results once done."
           },
           "response": []
         }

@@ -1,0 +1,139 @@
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Postman Sync — Configuration
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#
+# This file is the BRAIN of the sync system.
+# sync_postman.py reads this to know:
+#   1. What collection metadata to inject
+#   2. Which custom JS scripts belong to which endpoint
+#   3. What request-body examples to use
+#   4. How to configure auth
+#
+# To add a new endpoint:
+#   1. Create the FastAPI route (it auto-appears via OpenAPI)
+#   2. Add a script mapping below (optional — only if you need tests)
+#   3. Create the .js file in custom/
+#   4. Run: make postman-sync
+#
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# ── OpenAPI source ────────────────────────────────────────────────────
+openapi:
+  url: "http://127.0.0.1:8000/openapi.json"
+
+# ── Output ────────────────────────────────────────────────────────────
+output:
+  collection_file: "RAG_Docs_Platform.postman_collection.json"
+  # Environment file is NEVER touched — it is manually maintained
+  # environment_file: "RAG_Docs_Platform.postman_environment.json"
+
+# ── Collection metadata ──────────────────────────────────────────────
+collection:
+  name: "RAG Docs Platform"
+  description: |
+    Complete API collection for the RAG Docs Platform.
+    Auto-generated from OpenAPI spec — do NOT edit manually.
+
+    ## Setup
+    1. Import this collection into Postman.
+    2. Import the `RAG_Docs_Platform.postman_environment.json` environment.
+    3. Set `base_url` (default: http://127.0.0.1:8000).
+    4. Run **Signup** or **Login** — token auto-saves.
+    5. All protected routes use `{{access_token}}` automatically.
+
+    ## Token Auto-Save
+    Signup and Login test-scripts save the token to the environment.
+
+    ## Async Jobs
+    Crawl, Ingest, and Pipeline return `job_id` — poll via Get Job Status.
+
+# ── Collection-level Auth ─────────────────────────────────────────────
+auth:
+  type: "bearer"
+  token_variable: "access_token"
+
+# ── Collection-level Scripts ──────────────────────────────────────────
+collection_scripts:
+  prerequest: "custom/collection/prerequest.js"
+  tests: "custom/collection/tests.js"
+
+# ── Tag → Folder name mapping ────────────────────────────────────────
+# OpenAPI tags become Postman folders. Override display names here.
+folder_names:
+  Authentication: "🔐 Authentication"
+  Documents: "🌐 Documents — Websites"
+  Chat: "💬 Chat"
+  System: "🏥 System"
+
+# ── Per-request script mappings ───────────────────────────────────────
+#
+# Key   = FastAPI function name (operationId in OpenAPI)
+# Value = list of script files to inject
+#
+# Script types:
+#   prerequest  → runs before the request
+#   tests       → runs after the response
+#   example     → raw JSON body to use as example
+#
+# If an endpoint is NOT listed here, it still appears in the
+# collection — just without custom scripts.
+#
+scripts:
+  # ── Authentication ──────────────────────────────────────────────────
+  signup:
+    tests: "custom/auth/signup_tests.js"
+
+  login:
+    tests: "custom/auth/login_tests.js"
+
+  get_me:
+    prerequest: "custom/shared/auth_guard.js"
+    tests: "custom/auth/me_tests.js"
+
+  # ── Documents: Websites ────────────────────────────────────────────
+  create_website:
+    tests: "custom/documents/create_website_tests.js"
+    example: |
+      {
+        "name": "FastAPI Documentation",
+        "base_url": "https://fastapi.tiangolo.com"
+      }
+
+  list_websites:
+    tests: "custom/documents/list_websites_tests.js"
+
+  get_website:
+    tests: "custom/documents/get_website_tests.js"
+
+  list_pages:
+    tests: "custom/documents/list_pages_tests.js"
+
+  # ── Documents: Async Jobs ──────────────────────────────────────────
+  crawl_website:
+    tests: "custom/documents/crawl_tests.js"
+
+  ingest_website:
+    tests: "custom/documents/ingest_tests.js"
+
+  run_pipeline:
+    tests: "custom/documents/pipeline_tests.js"
+
+  get_job_status:
+    tests: "custom/jobs/status_tests.js"
+
+  # ── Chat ───────────────────────────────────────────────────────────
+  ask_question:
+    prerequest: "custom/chat/ask_question_prerequest.js"
+    tests: "custom/chat/ask_question_tests.js"
+    example: |
+      {
+        "website_id": "{{website_id}}",
+        "question": "What is dependency injection in FastAPI?"
+      }
+
+  get_chat_history:
+    tests: "custom/chat/history_tests.js"
+
+  # ── System ─────────────────────────────────────────────────────────
+  health_check:
+    tests: "custom/system/health_tests.js"

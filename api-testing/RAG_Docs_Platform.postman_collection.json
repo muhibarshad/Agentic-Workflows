@@ -2,10 +2,9 @@
   "info": {
     "_postman_id": "rag-docs-platform-collection",
     "name": "RAG Docs Platform",
-    "description": "Complete API collection for the RAG Docs Platform. Includes Authentication, Documents (Websites & Pages), and Chat endpoints.\n\n## Setup\n1. Import this collection.\n2. Import the `RAG_Docs_Platform.postman_environment.json` environment file.\n3. Set your `base_url` (default: `http://127.0.0.1:8000`) in the environment.\n4. Run **Signup** or **Login** — the `access_token` is saved automatically.\n5. All protected routes use `{{access_token}}` automatically.\n\n## Token Auto-Save\nBoth Signup and Login have a **Tests** script that saves the token to the environment so you never have to copy-paste it manually.",
+    "description": "Complete API collection for the RAG Docs Platform.\nAuto-generated from OpenAPI spec — do NOT edit manually.\n\n## Setup\n1. Import this collection into Postman.\n2. Import the `RAG_Docs_Platform.postman_environment.json` environment.\n3. Set `base_url` (default: http://127.0.0.1:8000).\n4. Run **Signup** or **Login** — token auto-saves.\n5. All protected routes use `{{access_token}}` automatically.\n\n## Token Auto-Save\nSignup and Login test-scripts save the token to the environment.\n\n## Async Jobs\nCrawl, Ingest, and Pipeline return `job_id` — poll via Get Job Status.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [],
   "auth": {
     "type": "bearer",
     "bearer": [
@@ -16,14 +15,400 @@
       }
     ]
   },
+  "variable": [],
+  "item": [
+    {
+      "name": "🔐 Authentication",
+      "description": "Endpoints tagged: Authentication",
+      "item": [
+        {
+          "name": "Register a new user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/signup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "Register a new user",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"string\",\n  \"email\": \"user@example.com\",\n  \"password\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login and receive access token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Login and receive access token",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get current logged-in user profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Yeh endpoint protected hai — CurrentUser dependency automatically\ntoken verify karegi. Agar token invalid ho to yahan tak pahunchna\nhi nahi hoga, AuthError already raise ho chuki hogi."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "🌐 Documents — Websites",
+      "description": "Endpoints tagged: Documents",
+      "item": [
+        {
+          "name": "List Websites",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites"
+              ]
+            },
+            "description": "List Websites"
+          },
+          "response": []
+        },
+        {
+          "name": "Register a new website (DB record only — no crawl yet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites"
+              ]
+            },
+            "description": "Sirf website record banata hai DB mein.\nCrawl ke liye /crawl ya /pipeline call karo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"base_url\": \"https://example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Website",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites",
+                "{{website_id}}"
+              ]
+            },
+            "description": "Get Website"
+          },
+          "response": []
+        },
+        {
+          "name": "List Pages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/pages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites",
+                "{{website_id}}",
+                "pages"
+              ]
+            },
+            "description": "List Pages"
+          },
+          "response": []
+        },
+        {
+          "name": "Crawl website pages only (no embedding/ingestion)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/crawl",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites",
+                "{{website_id}}",
+                "crawl"
+              ]
+            },
+            "description": "Use case: site ka content update hua, fresh pages chahiye.\nIngest strategy same hai — sirf pages refresh karo."
+          },
+          "response": []
+        },
+        {
+          "name": "Run RAG ingestion on already-crawled pages",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/ingest",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites",
+                "{{website_id}}",
+                "ingest"
+              ]
+            },
+            "description": "Use case: chunking strategy badli, embedding model badla,\nya vector store reset kiya — pages already DB mein hain."
+          },
+          "response": []
+        },
+        {
+          "name": "Full pipeline: crawl + ingest in one background job",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/pipeline",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "websites",
+                "{{website_id}}",
+                "pipeline"
+              ]
+            },
+            "description": "Use case: naya website pehli baar setup karna, ya full reset.\nCrawl karo → chunk → embed → store — ek hi job_id se track karo."
+          },
+          "response": []
+        },
+        {
+          "name": "Check background job status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "Client is endpoint ko poll kare taake pata chale job complete\nhua ya nahi — WebSocket nahi chahiye simple use case ke liye."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "💬 Chat",
+      "description": "Endpoints tagged: Chat",
+      "item": [
+        {
+          "name": "Ask a question about a website's documentation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chat"
+              ]
+            },
+            "description": "Ask a question about a website's documentation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"website_id\": \"{{website_id}}\",\n  \"question\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get chat history for a website",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/chat/websites/{{website_id}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "websites",
+                "{{website_id}}",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": ""
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Get chat history for a website"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "🏥 System",
+      "description": "Endpoints tagged: System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Simple endpoint yeh check karne ke liye ke app zinda hai.\nDocker/deployment tools isay use karte hain."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
   "event": [
     {
       "listen": "prerequest",
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Collection-level pre-request: nothing needed here.",
-          "// Per-request token handling is done via the collection-level Auth above."
+          "// ── Collection-level Pre-request ─────────────────────────────────────",
+          "// Runs before EVERY request in this collection.",
+          "// Nothing needed here — per-request auth is handled by collection auth.",
+          "// Add global setup logic here if needed in the future."
         ]
       }
     },
@@ -32,775 +417,13 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Collection-level test: log response time as a baseline check.",
+          "// ── Collection-level Test ────────────────────────────────────────────",
+          "// Runs after EVERY response. Baseline performance check.",
           "pm.test('Response time is under 10s', function () {",
           "    pm.expect(pm.response.responseTime).to.be.below(10000);",
           "});"
         ]
       }
-    }
-  ],
-  "item": [
-    {
-      "name": "🔐 Authentication",
-      "description": "User registration, login, and profile endpoints.",
-      "item": [
-        {
-          "name": "Signup",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// ── Auto-save token after successful signup ──────────────────",
-                  "if (pm.response.code === 201) {",
-                  "    const json = pm.response.json();",
-                  "",
-                  "    // Save access token",
-                  "    pm.environment.set('access_token', json.access_token);",
-                  "    console.log('✅ Token saved to environment: access_token');",
-                  "",
-                  "    // Save user id for convenience",
-                  "    if (json.user && json.user.id) {",
-                  "        pm.environment.set('user_id', json.user.id);",
-                  "        console.log('✅ User ID saved:', json.user.id);",
-                  "    }",
-                  "",
-                  "    pm.test('Signup returns 201 Created', function () {",
-                  "        pm.response.to.have.status(201);",
-                  "    });",
-                  "    pm.test('Response has access_token', function () {",
-                  "        pm.expect(json).to.have.property('access_token');",
-                  "    });",
-                  "    pm.test('Response has user object', function () {",
-                  "        pm.expect(json).to.have.property('user');",
-                  "        pm.expect(json.user).to.have.property('id');",
-                  "        pm.expect(json.user).to.have.property('email');",
-                  "    });",
-                  "} else {",
-                  "    console.warn('⚠️  Signup did not return 201. Token NOT saved.');",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Muhammad Muhib\",\n  \"email\": \"muhib@example.com\",\n  \"password\": \"StrongPass123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/auth/signup",
-              "host": ["{{base_url}}"],
-              "path": ["api", "auth", "signup"]
-            },
-            "description": "**Register a new user.**\n\n### Request Body (UserSignupRequest)\n| Field | Type | Rules |\n|-------|------|-------|\n| `full_name` | string | min 2, max 255 chars |\n| `email` | string (email) | valid email format |\n| `password` | string | min 8, max 128 chars; **must contain at least one digit** |\n\n### Response (201)\nReturns a `TokenResponse` with `access_token`, `token_type`, and `user` object.\n\n> 🔑 **Token is auto-saved** to `{{access_token}}` environment variable."
-          },
-          "response": []
-        },
-        {
-          "name": "Login",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// ── Auto-save token after successful login ───────────────────",
-                  "if (pm.response.code === 200) {",
-                  "    const json = pm.response.json();",
-                  "",
-                  "    pm.environment.set('access_token', json.access_token);",
-                  "    console.log('✅ Token saved to environment: access_token');",
-                  "",
-                  "    if (json.user && json.user.id) {",
-                  "        pm.environment.set('user_id', json.user.id);",
-                  "        console.log('✅ User ID saved:', json.user.id);",
-                  "    }",
-                  "",
-                  "    pm.test('Login returns 200 OK', function () {",
-                  "        pm.response.to.have.status(200);",
-                  "    });",
-                  "    pm.test('Response has access_token', function () {",
-                  "        pm.expect(json).to.have.property('access_token');",
-                  "    });",
-                  "    pm.test('token_type is bearer', function () {",
-                  "        pm.expect(json.token_type).to.eql('bearer');",
-                  "    });",
-                  "} else {",
-                  "    console.warn('⚠️  Login failed with status:', pm.response.code);",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"muhib@example.com\",\n  \"password\": \"StrongPass123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/auth/login",
-              "host": ["{{base_url}}"],
-              "path": ["api", "auth", "login"]
-            },
-            "description": "**Login and receive a JWT access token.**\n\n### Request Body (UserLoginRequest)\n| Field | Type | Rules |\n|-------|------|-------|\n| `email` | string (email) | registered email |\n| `password` | string | account password |\n\n### Response (200)\nReturns a `TokenResponse`.\n\n> 🔑 **Token is auto-saved** to `{{access_token}}` environment variable."
-          },
-          "response": []
-        },
-        {
-          "name": "Get Current User (Me)",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// ── Token verification guard ─────────────────────────────────",
-                  "const token = pm.environment.get('access_token');",
-                  "if (!token || token === '') {",
-                  "    console.error('❌ No access_token found in environment!');",
-                  "    console.error('   → Run Signup or Login first to get a token.');",
-                  "} else {",
-                  "    console.log('✅ Token present, proceeding with request...');",
-                  "}"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Response has user id, email, full_name', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('id');",
-                  "    pm.expect(json).to.have.property('email');",
-                  "    pm.expect(json).to.have.property('full_name');",
-                  "    pm.expect(json).to.have.property('is_active');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/auth/me",
-              "host": ["{{base_url}}"],
-              "path": ["api", "auth", "me"]
-            },
-            "description": "**Get the profile of the currently authenticated user.**\n\n### Auth\nRequires a valid Bearer token (`{{access_token}}`).\n\n### Response (200) — UserResponse\n```json\n{\n  \"id\": \"uuid\",\n  \"full_name\": \"Muhammad Muhib\",\n  \"email\": \"muhib@example.com\",\n  \"is_active\": true,\n  \"created_at\": \"2024-01-01T00:00:00Z\"\n}\n```"
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "🌐 Documents — Websites",
-      "description": "Website registration, async crawling, async ingestion, and pipeline tracking.",
-      "item": [
-        {
-          "name": "Create Website (Record Only)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const json = pm.response.json();",
-                  "    pm.environment.set('website_id', json.id);",
-                  "    console.log('✅ website_id saved:', json.id);",
-                  "",
-                  "    pm.test('Returns 201 Created', function () {",
-                  "        pm.response.to.have.status(201);",
-                  "    });",
-                  "    pm.test('Response has id and base_url', function () {",
-                  "        pm.expect(json).to.have.property('id');",
-                  "        pm.expect(json).to.have.property('base_url');",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"FastAPI Documentation\",\n  \"base_url\": \"https://fastapi.tiangolo.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites"]
-            },
-            "description": "**Register a new website object in the database.**\n\nNo crawling is triggered yet. Use `/crawl` or `/pipeline` to start the actual processing."
-          },
-          "response": []
-        },
-        {
-          "name": "List All Websites",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Response has items array and count', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('items');",
-                  "    pm.expect(json).to.have.property('count');",
-                  "    pm.expect(json.items).to.be.an('array');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites"]
-            },
-            "description": "**List all websites registered by the current user.**"
-          },
-          "response": []
-        },
-        {
-          "name": "Get Website by ID",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Website ID matches requested ID', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json.id).to.eql(pm.environment.get('website_id'));",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites/{{website_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites", "{{website_id}}"]
-            },
-            "description": "**Get details of a single website by its UUID.**"
-          },
-          "response": []
-        },
-        {
-          "name": "List Pages for a Website",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Response has items array and count', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('items');",
-                  "    pm.expect(json).to.have.property('count');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/pages",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites", "{{website_id}}", "pages"]
-            },
-            "description": "**List crawled pages for a website.**"
-          },
-          "response": []
-        },
-        {
-          "name": "Trigger Async Crawl",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 202) {",
-                  "    const json = pm.response.json();",
-                  "    pm.environment.set('job_id', json.job_id);",
-                  "    console.log('✅ job_id saved:', json.job_id);",
-                  "",
-                  "    pm.test('Returns 202 Accepted', function () {",
-                  "        pm.response.to.have.status(202);",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/crawl",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites", "{{website_id}}", "crawl"]
-            },
-            "description": "**Trigger async crawling for the website pages.**\n\nReturns a reference `job_id` to poll status."
-          },
-          "response": []
-        },
-        {
-          "name": "Trigger Async Ingest",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 202) {",
-                  "    const json = pm.response.json();",
-                  "    pm.environment.set('job_id', json.job_id);",
-                  "    console.log('✅ job_id saved:', json.job_id);",
-                  "",
-                  "    pm.test('Returns 202 Accepted', function () {",
-                  "        pm.response.to.have.status(202);",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/ingest",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites", "{{website_id}}", "ingest"]
-            },
-            "description": "**Trigger async RAG ingestion pipeline (chunking, embedding, pgvector) for crawled pages.**\n\nReturns `job_id`."
-          },
-          "response": []
-        },
-        {
-          "name": "Trigger Full Pipeline",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 202) {",
-                  "    const json = pm.response.json();",
-                  "    pm.environment.set('job_id', json.job_id);",
-                  "    console.log('✅ job_id saved:', json.job_id);",
-                  "",
-                  "    pm.test('Returns 202 Accepted', function () {",
-                  "        pm.response.to.have.status(202);",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/websites/{{website_id}}/pipeline",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "websites", "{{website_id}}", "pipeline"]
-            },
-            "description": "**Trigger crawl + ingest chained full pipeline asynchronously.**\n\nReturns `job_id`."
-          },
-          "response": []
-        },
-        {
-          "name": "Get Job Status",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Job has status', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('status');",
-                  "    console.log('Job status:', json.status, '| Result:', json.result);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/documents/jobs/{{job_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["api", "documents", "jobs", "{{job_id}}"]
-            },
-            "description": "**Poll the progress of background job using its ID.**\n\nWill show status (`queued`, `in_progress`, `complete`, `failed`) and return total results once done."
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "💬 Chat",
-      "description": "Ask questions about ingested website documentation using RAG.",
-      "item": [
-        {
-          "name": "Ask a Question",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// ── Pre-request: verify token + website_id ───────────────────",
-                  "const token = pm.environment.get('access_token');",
-                  "const wid   = pm.environment.get('website_id');",
-                  "",
-                  "if (!token) {",
-                  "    console.error('❌ access_token missing. Run Login first!');",
-                  "}",
-                  "if (!wid) {",
-                  "    console.warn('⚠️  website_id not set. Create & ingest a website first.');",
-                  "} else {",
-                  "    // Dynamically inject website_id into the request body",
-                  "    const body = JSON.parse(pm.request.body.raw);",
-                  "    body.website_id = wid;",
-                  "    pm.request.body.raw = JSON.stringify(body, null, 2);",
-                  "    console.log('✅ Injected website_id:', wid);",
-                  "}"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const json = pm.response.json();",
-                  "",
-                  "    // Save chat_id for history lookup",
-                  "    pm.environment.set('chat_id', json.id);",
-                  "    console.log('✅ chat_id saved:', json.id);",
-                  "",
-                  "    pm.test('Returns 201 Created', function () {",
-                  "        pm.response.to.have.status(201);",
-                  "    });",
-                  "    pm.test('Response has question and answer', function () {",
-                  "        pm.expect(json).to.have.property('question');",
-                  "        pm.expect(json).to.have.property('answer');",
-                  "        pm.expect(json.answer).to.be.a('string').and.not.empty;",
-                  "    });",
-                  "    pm.test('Response has retrieved_context field', function () {",
-                  "        pm.expect(json).to.have.property('retrieved_context');",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"website_id\": \"{{website_id}}\",\n  \"question\": \"What is dependency injection in FastAPI?\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/chat",
-              "host": ["{{base_url}}"],
-              "path": ["api", "chat"]
-            },
-            "description": "**Ask a question about a website's documentation** using the RAG pipeline.\n\n### Auth\nRequires Bearer token.\n\n### Request Body (ChatQueryRequest)\n| Field | Type | Rules |\n|-------|------|-------|\n| `website_id` | UUID | a valid website ID that has been ingested |\n| `question` | string | min 1, max 2000 chars |\n\n> 💡 The pre-request script automatically injects `{{website_id}}` from the environment.\n\n### Response (201) — ChatResponse\n```json\n{\n  \"id\": \"uuid\",\n  \"website_id\": \"uuid\",\n  \"question\": \"What is dependency injection in FastAPI?\",\n  \"answer\": \"Dependency injection in FastAPI...\",\n  \"retrieved_context\": \"...relevant chunks...\",\n  \"created_at\": \"2024-01-01T00:00:00Z\"\n}\n```\n\n> 💾 `chat_id` is auto-saved to the environment.\n\n### Workflow\n```\nIngest Website → Ask Question → Get History\n```"
-          },
-          "response": []
-        },
-        {
-          "name": "Get Chat History for a Website",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const wid = pm.environment.get('website_id');",
-                  "if (!wid) {",
-                  "    console.warn('⚠️  website_id not set.');",
-                  "}"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Response has items array and count', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.have.property('items');",
-                  "    pm.expect(json).to.have.property('count');",
-                  "    pm.expect(json.items).to.be.an('array');",
-                  "    console.log('Total chat messages:', json.count);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/chat/websites/{{website_id}}/history?limit=20&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "chat", "websites", "{{website_id}}", "history"],
-              "query": [
-                {
-                  "key": "limit",
-                  "value": "20",
-                  "description": "Number of messages to return (1–100, default 20)"
-                },
-                {
-                  "key": "offset",
-                  "value": "0",
-                  "description": "Pagination offset (default 0)"
-                }
-              ]
-            },
-            "description": "**Get paginated chat history** for a specific website.\n\n### Auth\nRequires Bearer token.\n\n### Path Parameters\n| Param | Value |\n|-------|-------|\n| `website_id` | `{{website_id}}` |\n\n### Query Parameters\n| Param | Default | Constraints |\n|-------|---------|-------------|\n| `limit` | 20 | 1–100 |\n| `offset` | 0 | ≥ 0 |\n\n### Response (200) — ChatHistoryResponse\n```json\n{\n  \"items\": [ ...ChatResponse ],\n  \"count\": 5\n}\n```"
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "🏥 System",
-      "description": "Health check and utility endpoints.",
-      "item": [
-        {
-          "name": "Health Check",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Returns 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Status is ok', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json.status).to.eql('ok');",
-                  "    console.log('App:', json.app, '| Env:', json.env);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/health",
-              "host": ["{{base_url}}"],
-              "path": ["health"]
-            },
-            "description": "**Simple health check** — no auth required.\n\nUsed by Docker and deployment tools to verify the app is running.\n\n### Response (200)\n```json\n{\n  \"status\": \"ok\",\n  \"app\": \"RAG Docs Platform\",\n  \"env\": \"development\"\n}\n```"
-          },
-          "response": []
-        }
-      ]
     }
   ]
 }

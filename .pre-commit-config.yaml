@@ -1,0 +1,19 @@
+# ── Pre-commit Hooks Configuration ─────────────────────────────────────
+#
+# To install:
+#   pip install pre-commit
+#   pre-commit install
+#
+# To run manually:
+#   pre-commit run --all-files
+
+repos:
+  - repo: local
+    hooks:
+      - id: postman-sync-check
+        name: Postman Collection Sync Check
+        entry: bash -c "make postman-sync && git diff --exit-code api-testing/RAG_Docs_Platform.postman_collection.json"
+        language: system
+        files: ^app/routers/.*\.py$
+        pass_filenames: false
+        description: Ensures Postman Collection matches FastAPI OpenAPI endpoints on any router updates.

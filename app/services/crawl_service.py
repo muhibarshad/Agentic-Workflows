@@ -28,23 +28,11 @@ class CrawlService:
         self.page_repo = PageRepository(db)
         self.loader = WebsiteLoader()
 
-    async def create_and_crawl_website(
+    async def create_website(
         self, user_id: UUID, data: WebsiteCreateRequest
     ) -> WebsiteResponse:
         """
-        1. Duplicate URL check (isi user ki websites mein)
-        2. Website record DB mein banao
-        3. Crawl karo (yeh slow step hai — network + browser)
-        4. Har page ko upsert karo, naye pages count karo
-        5. Website ka total_pages counter update karke fresh data return karo
-
-        NOTE (production consideration): Abhi yeh poora flow synchronous
-        hai — matlab HTTP request tab tak wait karegi jab tak poora
-        website crawl na ho jaye. Chhoti sites (few pages) ke liye theek
-        hai, lekin bari websites ke liye yeh request timeout kar sakti
-        hai. Production mein isay background job (Celery/arq/BackgroundTasks)
-        mein move karna chahiye — abhi seekhne ke liye synchronous rakha
-        hai taake flow samajhna aasan rahe.
+        Creates a website record in the database only, without crawling it yet.
         """
         existing = await self.website_repo.get_by_user_and_base_url(
             user_id, str(data.base_url)
@@ -59,11 +47,22 @@ class CrawlService:
         )
 
         logger.info(f"Website registered: {website.id} ({website.base_url})")
+        return WebsiteResponse.model_validate(website)
 
-        await self._crawl_and_store(website_id=website.id, base_url=website.base_url)
+    async def crawl_website(self, website_id: UUID, user_id: UUID) -> dict:
+        """
+        Triggers the crawl process for an existing website record.
+        Returns a dict indicating the number of pages crawled/saved,
+        as expected by background tasks.
+        """
+        website = await self.website_repo.get_by_id_and_user(website_id, user_id)
+        if website is None:
+            raise NotFoundError("Website not found")
 
-        refreshed = await self.website_repo.get_by_id(website.id)
-        return WebsiteResponse.model_validate(refreshed)
+        pages_crawled = await self._crawl_and_store(website_id=website.id, base_url=website.base_url)
+        return {"pages_crawled": pages_crawled}
+
+
 
     async def recrawl_website(self, website_id: UUID, user_id: UUID) -> WebsiteResponse:
         """
@@ -82,7 +81,7 @@ class CrawlService:
         refreshed = await self.website_repo.get_by_id(website.id)
         return WebsiteResponse.model_validate(refreshed)
 
-    async def _crawl_and_store(self, website_id: UUID, base_url: str) -> None:
+    async def _crawl_and_store(self, website_id: UUID, base_url: str) -> int:
         """
         Private helper — actual crawl + page persistence logic.
         create_and_crawl_website() aur recrawl_website() dono isay
@@ -128,7 +127,7 @@ class CrawlService:
             f"Crawl complete for website {website_id}: "
             f"{len(parsed_pages)} pages processed, {new_pages_count} new"
         )
-        # CrawlService class ke andar yeh 2 methods add karo:
+        return len(parsed_pages)
 
     async def list_user_websites(self, user_id: UUID) -> WebsiteListResponse:
         websites = await self.website_repo.list_by_user(user_id)

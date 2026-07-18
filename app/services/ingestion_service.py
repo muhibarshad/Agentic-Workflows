@@ -27,7 +27,7 @@ class IngestionService:
         self.website_repo = WebsiteRepository(db)
         self.page_repo = PageRepository(db)
 
-    async def ingest_website(self, website_id: UUID, user_id: UUID) -> WebsiteResponse:
+    async def ingest_website(self, website_id: UUID, user_id: UUID) -> dict:
         website = await self.website_repo.get_by_id_and_user(website_id, user_id)
         if website is None:
             raise NotFoundError("Website not found")
@@ -56,5 +56,4 @@ class IngestionService:
             logger.error(f"Ingestion failed for website {website_id}", exc_info=True)
             raise
 
-        refreshed = await self.website_repo.get_by_id(website_id)
-        return WebsiteResponse.model_validate(refreshed)
+        return {"chunks_stored": total_chunks}

@@ -53,7 +53,7 @@ def test_parse_crawl_output_missing_title_falls_back_to_first_heading() -> None:
 
 
 @pytest.mark.asyncio
-async def test_crawl_service_saves_pages(client, user_payload: dict) -> None:
+async def test_crawl_service_saves_pages(client, db, user_payload: dict) -> None:
     """
     Real crawl4ai call nahi karte (CI mein network nahi hogi) —
     crawler ko mock karte hain, service + repository logic test karte hain.
@@ -67,7 +67,18 @@ async def test_crawl_service_saves_pages(client, user_payload: dict) -> None:
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 2. Fake crawl output — real crawl4ai se independent
+    # 2. Register website via endpoint
+    response = await client.post(
+        "/api/documents/websites",
+        json={"name": "Example Docs", "base_url": "https://docs.example.com"},
+        headers=headers,
+    )
+    assert response.status_code in (200, 201)
+    data = response.json()
+    website_id = data["id"]
+    user_id = data["user_id"]
+
+    # 3. Fake crawl output — real crawl4ai se independent
     fake_pages = [
         {
             "url": "https://docs.example.com/",
@@ -76,17 +87,15 @@ async def test_crawl_service_saves_pages(client, user_payload: dict) -> None:
         }
     ]
 
+    from app.services.crawl_service import CrawlService
+    from uuid import UUID
+
     with patch(
         "app.services.crawl_service.WebsiteLoader.load",
         new_callable=AsyncMock,
         return_value=fake_pages,
     ):
-        response = await client.post(
-            "/api/documents/websites",
-            json={"name": "Example Docs", "base_url": "https://docs.example.com"},
-            headers=headers,
-        )
+        service = CrawlService(db)
+        result = await service.crawl_website(UUID(website_id), UUID(user_id))
 
-    assert response.status_code in (200, 201)
-    data = response.json()
-    assert data["total_pages"] >= 1
+    assert result["pages_crawled"] >= 1

@@ -44,12 +44,19 @@ class Retriever:
         )
 
         # 3. Merge results using Reciprocal Rank Fusion (RRF)
-        fused_chunks = self_rrf(vector_candidates, fts_candidates, target_k=candidate_pool_size)
+        fused_chunks = self_rrf(
+            vector_candidates, fts_candidates, target_k=candidate_pool_size
+        )
 
         return fused_chunks
 
     @staticmethod
-    def self_rrf(vector_list: list[Chunk], fts_list: list[Chunk], target_k: int, constant: int = 60) -> list[Chunk]:
+    def self_rrf(
+        vector_list: list[Chunk],
+        fts_list: list[Chunk],
+        target_k: int,
+        constant: int = 60,
+    ) -> list[Chunk]:
         """
         Merges two ranked lists. RRF ranking is calculated as:
         Score = sum( 1 / (constant + rank) )

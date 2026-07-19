@@ -6,11 +6,6 @@ from app.core.logging import get_logger
 from app.database import AsyncSessionLocal
 
 # Force-import SQLAlchemy models to populate the declarative registry
-from app.models.user import User
-from app.models.website import Website
-from app.models.page import Page
-from app.models.chunk import Chunk
-from app.models.chat import Chat
 
 logger = get_logger(__name__)
 
@@ -25,6 +20,7 @@ async def crawl_website_task(ctx: dict, website_id: str, user_id: str) -> dict:
 
     async with AsyncSessionLocal() as db:
         from app.services.crawl_service import CrawlService
+
         service = CrawlService(db)
         result = await service.crawl_website(UUID(website_id), UUID(user_id))
 
@@ -42,6 +38,7 @@ async def ingest_website_task(ctx: dict, website_id: str, user_id: str) -> dict:
 
     async with AsyncSessionLocal() as db:
         from app.services.ingestion_service import IngestionService
+
         service = IngestionService(db)
         result = await service.ingest_website(UUID(website_id), UUID(user_id))
 
@@ -67,18 +64,18 @@ async def crawl_and_ingest_pipeline_task(
     crawl_result = await crawl_website_task(ctx, website_id, user_id)
 
     if crawl_result.get("pages_crawled", 0) == 0:
-        logger.warning(f"[PIPELINE] No pages crawled — skipping ingest")
+        logger.warning("[PIPELINE] No pages crawled — skipping ingest")
         return {
             "status": "pipeline_completed",
             "pages_crawled": 0,
             "chunks_stored": 0,
-            "warning": "No pages were crawled"
+            "warning": "No pages were crawled",
         }
 
     # Step 2 — ingest (crawl ke fauran baad)
     ingest_result = await ingest_website_task(ctx, website_id, user_id)
 
-    logger.info(f"[PIPELINE] Done")
+    logger.info("[PIPELINE] Done")
     return {
         "status": "pipeline_completed",
         "pages_crawled": crawl_result.get("pages_crawled", 0),

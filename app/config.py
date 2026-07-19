@@ -15,7 +15,6 @@ class Settings(BaseSettings):
     app_name: str = Field(..., alias="APP_NAME")
     app_env: str = Field(..., alias="APP_ENV")
     debug: bool = Field(..., alias="DEBUG")
-    
 
     # =====================================================
     # Server
@@ -28,7 +27,7 @@ class Settings(BaseSettings):
     # =====================================================
     database_url: str = Field(..., alias="DATABASE_URL")
     redis_url: str = Field(..., alias="REDIS_URL")
-    
+
     # =====================================================
     # Authentication
     # =====================================================
@@ -100,16 +99,16 @@ class Settings(BaseSettings):
         default=60,
         alias="RATE_LIMIT_PER_MINUTE",
     )
-    
+
     rate_limit_skip_paths: list[str] = Field(
-    default=[
-        "/health",
-        "/docs",
-        "/redoc",
-        "/openapi.json",
-    ],
-    alias="RATE_LIMIT_SKIP_PATHS",
-)
+        default=[
+            "/health",
+            "/docs",
+            "/redoc",
+            "/openapi.json",
+        ],
+        alias="RATE_LIMIT_SKIP_PATHS",
+    )
 
     # =====================================================
     # Logging

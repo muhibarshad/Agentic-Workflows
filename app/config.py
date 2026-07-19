@@ -85,6 +85,13 @@ class Settings(BaseSettings):
         default=True,
         alias="CORS_ALLOW_CREDENTIALS",
     )
+    # =====================================================
+    # PostgreSQL Full Text Search (FTS)
+    # =====================================================
+    postgres_fts_config: str = Field(
+        default="english",
+        alias="POSTGRES_FTS_CONFIG",
+    )
 
     # =====================================================
     # Rate Limiting

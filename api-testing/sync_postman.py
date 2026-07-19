@@ -152,13 +152,21 @@ def resolve_ref(spec: dict[str, Any], ref: str) -> dict[str, Any]:
     return node
 
 
-def schema_to_example(spec: dict[str, Any], schema: dict[str, Any]) -> Any:
+def schema_to_example(spec: dict[str, Any], schema: dict[str, Any], seen: set[str] | None = None) -> Any:
     """
     Generate an example value from an OpenAPI schema object.
-    Handles $ref, basic types, objects, and arrays.
+    Handles $ref, basic types, objects, and arrays with recursion guards.
     """
+    if seen is None:
+        seen = set()
+
     if "$ref" in schema:
-        schema = resolve_ref(spec, schema["$ref"])
+        ref = schema["$ref"]
+        if ref in seen:
+            # Stop infinite recursion on circular schemas
+            return {}
+        seen.add(ref)
+        schema = resolve_ref(spec, ref)
 
     if "example" in schema:
         return schema["example"]
@@ -172,16 +180,16 @@ def schema_to_example(spec: dict[str, Any], schema: dict[str, Any]) -> Any:
         for prop_name, prop_schema in properties.items():
             # Include required fields and fields with defaults
             if prop_name in required or "default" in prop_schema:
-                example[prop_name] = schema_to_example(spec, prop_schema)
+                example[prop_name] = schema_to_example(spec, prop_schema, seen)
             elif prop_name in required:
-                example[prop_name] = schema_to_example(spec, prop_schema)
+                example[prop_name] = schema_to_example(spec, prop_schema, seen)
             else:
-                example[prop_name] = schema_to_example(spec, prop_schema)
+                example[prop_name] = schema_to_example(spec, prop_schema, seen)
         return example
 
     if schema_type == "array":
         items = schema.get("items", {})
-        return [schema_to_example(spec, items)]
+        return [schema_to_example(spec, items, seen)]
 
     # Primitives
     type_defaults: dict[str, Any] = {

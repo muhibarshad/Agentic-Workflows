@@ -15,11 +15,6 @@ logger = get_logger(__name__)
 
 
 class Retriever:
-    """
-    Query pipeline ka pehla step: user ke sawaal ko embed karke
-    vector store se relevant candidate chunks laata hai.
-    """
-
     def __init__(self, db: AsyncSession):
         self.vector_store = PgVectorStore(db)
 
@@ -29,27 +24,48 @@ class Retriever:
         website_id: UUID,
         top_k: int | None = None,
     ) -> list[Chunk]:
-        """
-        Returns: top_k se zyada candidates (reranker ke liye ek bara
-        pool), similarity order mein (sabse close pehle).
-        """
-        query_embedding = await embed_query(query)
-
         k = top_k or settings.top_k
-
-        # Reranker ko choose karne ke liye options chahiye — sirf
-        # exact top_k mangwa ke rerank karne ka faida nahi, isliye
-        # 3x bara pool fetch karte hain.
         candidate_pool_size = k * 3
-
         filters = RetrievalFilters(website_id=website_id)
 
-        chunks = await self.vector_store.similarity_search(
+        # 1. Run Vector Search (Semantic)
+        query_embedding = await embed_query(query)
+        vector_candidates = await self.vector_store.similarity_search(
             query_embedding=query_embedding,
             filters=filters,
             top_k=candidate_pool_size,
         )
 
-        logger.info(f"Retrieved {len(chunks)} candidate chunks for query")
+        # 2. Run Full-Text Search (Lexical)
+        fts_candidates = await self.vector_store.full_text_search(
+            query=query,
+            filters=filters,
+            top_k=candidate_pool_size,
+        )
 
-        return chunks
+        # 3. Merge results using Reciprocal Rank Fusion (RRF)
+        fused_chunks = self_rrf(vector_candidates, fts_candidates, target_k=candidate_pool_size)
+
+        return fused_chunks
+
+    @staticmethod
+    def self_rrf(vector_list: list[Chunk], fts_list: list[Chunk], target_k: int, constant: int = 60) -> list[Chunk]:
+        """
+        Merges two ranked lists. RRF ranking is calculated as:
+        Score = sum( 1 / (constant + rank) )
+        """
+        scores: dict[UUID, float] = {}
+
+        # Rank elements from vector search
+        for rank, chunk in enumerate(vector_list):
+            scores[chunk.id] = scores.get(chunk.id, 0.0) + (1.0 / (constant + rank + 1))
+
+        # Rank elements from full-text search
+        for rank, chunk in enumerate(fts_list):
+            scores[chunk.id] = scores.get(chunk.id, 0.0) + (1.0 / (constant + rank + 1))
+
+        # Combine items and sort by the final RRF score
+        all_chunks = {chunk.id: chunk for chunk in vector_list + fts_list}
+        sorted_ids = sorted(scores.keys(), key=lambda cid: scores[cid], reverse=True)
+
+        return [all_chunks[cid] for cid in sorted_ids[:target_k]]

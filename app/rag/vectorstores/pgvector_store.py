@@ -2,14 +2,15 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select,bindparam, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.models.chunk import Chunk
 from app.rag.ingestion.metadata import EnrichedChunk
 from app.rag.retrieval.filters import RetrievalFilters, apply_filters
-
+from sqlalchemy import text
+from app.config import settings
 logger = get_logger(__name__)
 
 
@@ -80,3 +81,47 @@ class PgVectorStore:
         chunks = result.scalars().all()
 
         return chunks
+    async def full_text_search(
+        self,
+        query: str,
+        filters: RetrievalFilters,
+        top_k: int,
+    ) -> list[Chunk]:
+        """
+        Performs PostgreSQL Full-Text Search (FTS).
+
+        Ranking is calculated using PostgreSQL's ts_rank()
+        and results are ordered from most relevant to least relevant.
+        """
+
+        ts_query = func.plainto_tsquery(
+            settings.postgres_fts_config,
+            bindparam("query_text"),
+        )
+
+        stmt = (
+            select(Chunk)
+            .where(
+                func.to_tsvector(
+                    settings.postgres_fts_config,
+                    Chunk.content,
+                ).op("@@")(ts_query)
+            )
+            .order_by(
+                func.ts_rank(
+                    func.to_tsvector(
+                        settings.postgres_fts_config,
+                        Chunk.content,
+                    ),
+                    ts_query,
+                ).desc()
+            )
+            .limit(top_k)
+            .params(query_text=query)
+        )
+
+        stmt = apply_filters(stmt, filters)
+
+        result = await self.session.execute(stmt)
+
+        return list(result.scalars().all())

@@ -2,15 +2,15 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import delete, select,bindparam, func
+from sqlalchemy import delete, select, bindparam, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.models.chunk import Chunk
 from app.rag.ingestion.metadata import EnrichedChunk
 from app.rag.retrieval.filters import RetrievalFilters, apply_filters
-from sqlalchemy import text
 from app.config import settings
+
 logger = get_logger(__name__)
 
 
@@ -81,6 +81,7 @@ class PgVectorStore:
         chunks = result.scalars().all()
 
         return chunks
+
     async def full_text_search(
         self,
         query: str,
@@ -105,7 +106,9 @@ class PgVectorStore:
                 func.to_tsvector(
                     settings.postgres_fts_config,
                     Chunk.content,
-                ).op("@@")(ts_query)
+                ).op(
+                    "@@"
+                )(ts_query)
             )
             .order_by(
                 func.ts_rank(

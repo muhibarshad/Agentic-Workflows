@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query, status
 from app.config import settings
 from app.dependencies import CurrentUser, DbSession
 from app.repositories.page_repository import PageRepository
-from app.schemas.job import JobResponse               # neeche define kiya
+from app.schemas.job import JobResponse  # neeche define kiya
 from app.schemas.page import PageListResponse, PageResponse
 from app.schemas.website import (
     WebsiteCreateRequest,
@@ -17,7 +17,6 @@ from app.schemas.website import (
     WebsiteResponse,
 )
 from app.services.crawl_service import CrawlService
-from app.services.ingestion_service import IngestionService
 
 router = APIRouter(prefix="/api/documents", tags=["Documents"])
 
@@ -46,7 +45,9 @@ async def create_website(
 
 
 @router.get("/websites", response_model=WebsiteListResponse)
-async def list_websites(current_user: CurrentUser, db: DbSession) -> WebsiteListResponse:
+async def list_websites(
+    current_user: CurrentUser, db: DbSession
+) -> WebsiteListResponse:
     service = CrawlService(db)
     return await service.list_user_websites(current_user.id)
 
@@ -68,7 +69,7 @@ async def list_pages(
     offset: int = Query(default=0, ge=0),
 ) -> PageListResponse:
     service = CrawlService(db)
-    await service.get_website(website_id, current_user.id)   # ownership check
+    await service.get_website(website_id, current_user.id)  # ownership check
 
     page_repo = PageRepository(db)
     pages = await page_repo.list_by_website(website_id, limit=limit, offset=offset)
@@ -94,7 +95,7 @@ async def crawl_website(
     Ingest strategy same hai — sirf pages refresh karo.
     """
     service = CrawlService(db)
-    await service.get_website(website_id, current_user.id)   # ownership check
+    await service.get_website(website_id, current_user.id)  # ownership check
 
     redis = await _get_redis()
     job = await redis.enqueue_job(
@@ -121,7 +122,7 @@ async def ingest_website(
     ya vector store reset kiya — pages already DB mein hain.
     """
     service = CrawlService(db)
-    await service.get_website(website_id, current_user.id)   # ownership check
+    await service.get_website(website_id, current_user.id)  # ownership check
 
     redis = await _get_redis()
     job = await redis.enqueue_job(
@@ -148,7 +149,7 @@ async def run_pipeline(
     Crawl karo → chunk → embed → store — ek hi job_id se track karo.
     """
     service = CrawlService(db)
-    await service.get_website(website_id, current_user.id)   # ownership check
+    await service.get_website(website_id, current_user.id)  # ownership check
 
     redis = await _get_redis()
     job = await redis.enqueue_job(
@@ -187,6 +188,6 @@ async def get_job_status(job_id: str) -> JobResponse:
 
     return JobResponse(
         job_id=job_id,
-        status=job_status.value,   # queued/in_progress/complete/failed
+        status=job_status.value,  # queued/in_progress/complete/failed
         result=result,
     )

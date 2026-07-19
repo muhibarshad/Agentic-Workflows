@@ -65,5 +65,9 @@ def disable_huggingface_download():
     which makes the test suite extremely slow or hang completely.
     """
     from unittest.mock import patch
-    with patch("app.rag.retrieval.reranker.CrossEncoder", side_effect=RuntimeError("Offline mode")):
+
+    with patch(
+        "app.rag.retrieval.reranker.CrossEncoder",
+        side_effect=RuntimeError("Offline mode"),
+    ):
         yield

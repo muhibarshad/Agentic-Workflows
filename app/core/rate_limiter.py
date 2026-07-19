@@ -76,10 +76,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     ) -> None:
         super().__init__(app)
 
-        self.requests_per_minute = (
-            requests_per_minute
-            or settings.rate_limit_per_minute
-        )
+        self.requests_per_minute = requests_per_minute or settings.rate_limit_per_minute
 
         # {
         #     "192.168.1.15": deque([
@@ -134,9 +131,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 },
                 headers={
                     "Retry-After": str(retry_after),
-                    "X-RateLimit-Limit": str(
-                        self.requests_per_minute
-                    ),
+                    "X-RateLimit-Limit": str(self.requests_per_minute),
                     "X-RateLimit-Remaining": "0",
                     "X-RateLimit-Reset": str(retry_after),
                 },
@@ -147,17 +142,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         response = await call_next(request)
 
-        remaining = (
-            self.requests_per_minute - len(timestamps)
-        )
+        remaining = self.requests_per_minute - len(timestamps)
 
-        response.headers["X-RateLimit-Limit"] = str(
-            self.requests_per_minute
-        )
+        response.headers["X-RateLimit-Limit"] = str(self.requests_per_minute)
 
-        response.headers["X-RateLimit-Remaining"] = str(
-            max(remaining, 0)
-        )
+        response.headers["X-RateLimit-Remaining"] = str(max(remaining, 0))
 
         return response
 

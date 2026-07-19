@@ -59,10 +59,10 @@ class CrawlService:
         if website is None:
             raise NotFoundError("Website not found")
 
-        pages_crawled = await self._crawl_and_store(website_id=website.id, base_url=website.base_url)
+        pages_crawled = await self._crawl_and_store(
+            website_id=website.id, base_url=website.base_url
+        )
         return {"pages_crawled": pages_crawled}
-
-
 
     async def recrawl_website(self, website_id: UUID, user_id: UUID) -> WebsiteResponse:
         """

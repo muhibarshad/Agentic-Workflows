@@ -9,7 +9,6 @@ from app.core.logging import get_logger
 from app.rag.pipelines.ingestion_pipeline import IngestionPipeline
 from app.repositories.page_repository import PageRepository
 from app.repositories.website_repository import WebsiteRepository
-from app.schemas.website import WebsiteResponse
 
 logger = get_logger(__name__)
 

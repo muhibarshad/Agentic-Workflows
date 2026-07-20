@@ -40,7 +40,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import requests
 import yaml
 
 # ── Logging ───────────────────────────────────────────────────────────
@@ -54,6 +53,7 @@ logger = logging.getLogger("postman-sync")
 # ── Paths ─────────────────────────────────────────────────────────────
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = SCRIPT_DIR / "config.yaml"
+PROJECT_ROOT = SCRIPT_DIR.parent
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -81,27 +81,22 @@ def load_config() -> dict[str, Any]:
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# OpenAPI Fetcher
+# OpenAPI Generator
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 
-def fetch_openapi(url: str) -> dict[str, Any]:
-    """Download the live OpenAPI spec from FastAPI."""
-    logger.info(f"📥 Fetching OpenAPI spec from {url}")
+def generate_openapi() -> dict[str, Any]:
+    """Generate OpenAPI spec directly from FastAPI app without a running server."""
+    logger.info("📥 Generating OpenAPI spec from FastAPI app")
     try:
-        resp = requests.get(url, timeout=10)
-        resp.raise_for_status()
-    except requests.ConnectionError:
-        logger.error(
-            "❌ Cannot connect to FastAPI server.\n"
-            "   Make sure it's running: uvicorn app.main:app --reload"
-        )
-        sys.exit(1)
-    except requests.HTTPError as e:
-        logger.error(f"❌ HTTP error fetching OpenAPI: {e}")
+        # Add project root to path so we can import app.main
+        sys.path.insert(0, str(PROJECT_ROOT))
+        from app.main import app
+        spec = app.openapi()
+    except Exception as e:
+        logger.error(f"❌ Error generating OpenAPI: {e}")
         sys.exit(1)
 
-    spec = resp.json()
     path_count = sum(len(methods) for methods in spec.get("paths", {}).values())
     logger.info(f"✅ OpenAPI loaded: {path_count} operations")
     return spec
@@ -486,7 +481,7 @@ def main() -> None:
     """
     Full synchronization pipeline:
     1. Load config
-    2. Fetch OpenAPI spec
+    2. Generate OpenAPI spec
     3. Build collection
     4. Validate
     5. Save
@@ -498,9 +493,8 @@ def main() -> None:
     # 1. Load config
     config = load_config()
 
-    # 2. Fetch OpenAPI
-    openapi_url = config["openapi"]["url"]
-    spec = fetch_openapi(openapi_url)
+    # 2. Generate OpenAPI directly from app
+    spec = generate_openapi()
 
     # 3. Build collection
     collection = build_collection(spec, config)

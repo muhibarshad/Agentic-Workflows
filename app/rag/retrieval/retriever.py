@@ -44,7 +44,7 @@ class Retriever:
         )
 
         # 3. Merge results using Reciprocal Rank Fusion (RRF)
-        fused_chunks = self_rrf(
+        fused_chunks = self.self_rrf(
             vector_candidates, fts_candidates, target_k=candidate_pool_size
         )
 

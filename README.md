@@ -1,41 +1,56 @@
-# RAG Documentation Platform
+# 🤖 RAG Docs Platform — Intelligent Documentation Q&A
 
-A **production-ready** Retrieval-Augmented Generation (RAG) platform for documentation Q&A. Built with **FastAPI**, **LlamaIndex**, **Crawl4AI**, and **PostgreSQL** with vector search capabilities.
+A **production-ready** Retrieval-Augmented Generation (RAG) platform for documentation Q&amp;A. Built with **FastAPI**, **LlamaIndex**, **Crawl4AI**, **PostgreSQL + pgvector**, and **ARQ background workers**.
+
+---
 
 ## 🎯 Features
 
 - **🕷️ Automated Web Crawling** — Register websites and auto-crawl documentation using Crawl4AI
-- **🔍 Vector Search** — Semantic search via pgvector embeddings stored in PostgreSQL
-- **💬 RAG Chat** — Context-aware Q&A that retrieves relevant documentation chunks
+- **🔍 Hybrid Search** — Semantic (pgvector) + Keyword (FTS) search with Reciprocal Rank Fusion (RRF)
+- **💬 RAG Chat** — Context-aware Q&amp;A that retrieves relevant documentation chunks
 - **🔐 Authentication** — Secure signup/login with JWT tokens
-- **👥 Multi-User** — Each user manages their own websites and conversations
-- **📊 Deduplication** — Automatic handling of duplicate content across crawls
-- **✅ 100% Test Coverage** — 28 comprehensive tests with asyncio support
+- **👥 Multi-User Isolation** — Each user manages their own websites and conversations
+- **⚡ Background Jobs** — ARQ-powered async task queue for crawling/ingestion
+- **📊 Content Deduplication** — Automatic handling of duplicate content across crawls
+- **🧪 Comprehensive Tests** — 28 async tests with 67% coverage
 - **🐳 Containerized** — Docker setup included for easy deployment
+- **📮 Auto Postman Sync** — Generate Postman collection directly from OpenAPI spec (no server required)
+- **🎨 Code Quality** — Preconfigured with Black, Ruff, and MyPy
+
+---
 
 ## 🛠️ Tech Stack
 
 | Component | Technology |
 |-----------|------------|
 | **API Framework** | FastAPI 0.116+ |
+| **Background Tasks** | ARQ (Async Redis Queue) |
 | **ORM** | SQLAlchemy 2.0+ (async) |
 | **Database** | PostgreSQL 15+ with pgvector |
 | **Web Crawling** | Crawl4AI |
 | **RAG Pipeline** | LlamaIndex |
 | **Embeddings** | OpenAI (configurable) |
-| **Testing** | pytest + pytest-asyncio |
+| **Testing** | pytest + pytest-asyncio + pytest-cov |
 | **Code Quality** | ruff, black, mypy |
+| **API Testing** | Postman (auto-synced collection) |
+| **Dependency Management** | uv |
+
+---
 
 ## 📋 Prerequisites
 
 - **Python** 3.13+
 - **PostgreSQL** 15+ with pgvector extension
+- **Redis** 7+ (for ARQ background tasks)
 - **OpenAI API Key** (for embeddings + LLM)
 - **uv** package manager (or pip)
 
+---
+
 ## 🚀 Quick Start
 
-### 1. Clone & Setup
+### 1. Clone &amp; Setup
 
 ```bash
 git clone <repo-url>
@@ -52,11 +67,14 @@ uv sync
 
 ### 2. Environment Setup
 
-Create `.env` file in project root:
+Create `.env` file in project root (copy from `.env.example`):
 
 ```bash
 # Database
 DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/rag_docs
+
+# Redis
+REDIS_URL=redis://localhost:6379/0
 
 # LLM / Embeddings
 OPENAI_API_KEY=sk-...
@@ -69,31 +87,45 @@ ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
 
-### 3. Database Setup
+### 3. Database &amp; Services Setup
 
 ```bash
-# Create database & run migrations
+# Start PostgreSQL and Redis using Docker Compose
+make db-up
+
+# Apply database migrations
 alembic upgrade head
-
-# Or with Docker Compose
-docker-compose up -d postgres
 ```
 
-### 4. Run Application
+### 4. Run Application (Full Stack)
 
 ```bash
-# Development with auto-reload
-uvicorn app.main:app --reload
-
-# Or with uv
-uv run uvicorn app.main:app --reload
+# Runs format → lint → test → postman-sync → server + worker in one command!
+make run
 ```
 
-Server will be available at `http://localhost:8000`
+### 5. Other Useful Make Commands
 
-**API Documentation:**
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
+| Command | Description |
+|---------|-------------|
+| `make help` | Show all available commands |
+| `make server` | Start only FastAPI dev server |
+| `make worker` | Start only ARQ background worker |
+| `make check` | Format + Lint + Test (no server) |
+| `make test` | Run pytest with coverage |
+| `make lint` | Run Ruff linter with auto-fix |
+| `make format` | Run Black code formatter |
+| `make postman-sync` | Update Postman collection from OpenAPI |
+
+---
+
+## 🌐 Access the Application
+
+- **API Server**: `http://localhost:8000`
+- **Swagger UI Docs**: `http://localhost:8000/docs`
+- **ReDoc**: `http://localhost:8000/redoc`
+
+---
 
 ## 📚 API Endpoints
 
@@ -102,16 +134,16 @@ Server will be available at `http://localhost:8000`
 ```
 POST   /api/auth/signup          → Register user (returns token)
 POST   /api/auth/login           → Login (returns token + user data)
-GET    /api/auth/me                        → Get current user profile
+GET    /api/auth/me              → Get current user profile
 ```
 
-### Websites & Pages
+### Websites &amp; Pages
 
 ```
-POST   /api/documents/websites             → Register a new website (DB record only)
+POST   /api/documents/websites             → Register a new website
 GET    /api/documents/websites             → List user's registered websites
 GET    /api/documents/websites/{id}        → Get website details
-GET    /api/documents/websites/{id}/pages  → List pages for a website (Paginated: ?limit=20&offset=0)
+GET    /api/documents/websites/{id}/pages  → List pages for a website (Paginated)
 POST   /api/documents/websites/{id}/crawl  → Queue background crawl job
 POST   /api/documents/websites/{id}/ingest → Queue background ingestion job
 POST   /api/documents/websites/{id}/pipeline → Queue background crawl + ingest job
@@ -125,57 +157,68 @@ POST   /api/chat                           → Ask question (RAG retrieval + LLM
 GET    /api/chat/websites/{id}/history     → Get chat history for a website (Paginated)
 ```
 
+---
+
 ## 📦 Project Structure
 
 ```
 rag-docs-platform/
 ├── app/
-│   ├── core/                    # Security, logging, exceptions
-│   ├── models/                  # SQLAlchemy ORM models
+│   ├── core/                    # Security, logging, exceptions, middleware, rate limiting
+│   ├── models/                  # SQLAlchemy ORM models (User, Website, Page, Chunk, Chat)
 │   ├── schemas/                 # Pydantic request/response schemas
-│   ├── repositories/            # Database access layer
+│   ├── repositories/            # Database access layer (repository pattern)
 │   ├── services/                # Business logic layer
 │   ├── routers/                 # API endpoint handlers
 │   ├── crawler/                 # Web crawling (Crawl4AI integration)
-│   ├── llm/                     # LLM client (OpenAI integration)
+│   ├── llm/                     # LLM client (OpenAI integration, providers)
 │   ├── loaders/                 # Website loader
 │   ├── rag/                     # RAG pipeline
-│   │   ├── embedding/           # Embeddings
-│   │   ├── ingestion/           # Chunking, cleaning
-│   │   ├── retrieval/           # Vector search, reranking
-│   │   ├── vectorstores/        # pgvector store
+│   │   ├── embedding/           # Query/text embeddings
+│   │   ├── ingestion/           # Chunking, cleaning, metadata extraction
+│   │   ├── retrieval/           # Hybrid search (vector + FTS), RRF, reranking
+│   │   ├── vectorstores/        # pgvector store implementation
 │   │   └── pipelines/           # Query/ingestion pipelines
-│   ├── prompts/                 # System & RAG prompts
+│   ├── prompts/                 # System &amp; RAG prompts
 │   ├── utils/                   # Text, tokens, markdown utilities
-│   ├── config.py                # App configuration
-│   ├── database.py              # SQLAlchemy setup
+│   ├── worker/                  # ARQ background task definitions
+│   ├── config.py                # App configuration (Pydantic settings)
+│   ├── database.py              # SQLAlchemy async engine/session setup
 │   ├── main.py                  # FastAPI app entry point
-│   └── dependencies.py          # Dependency injection
+│   └── dependencies.py          # Dependency injection (DB, auth, etc.)
 ├── alembic/                     # Database migrations
-├── tests/                       # Test suite (28 tests)
+├── api-testing/                 # Postman collection &amp; sync scripts
+│   ├── custom/                  # Custom Postman test scripts
+│   ├── config.yaml              # Postman sync configuration
+│   └── sync_postman.py          # Generate Postman from OpenAPI
+├── tests/                       # Test suite (28 async tests)
+├── scripts/                     # Helper scripts &amp; prompts
+├── .github/
+│   └── workflows/               # GitHub Actions CI/CD
 ├── Dockerfile                   # Container image
-├── docker-compose.yml           # Local PostgreSQL setup
-├── pyproject.toml               # Dependencies & project config
+├── docker-compose.yml           # Local PostgreSQL + Redis setup
+├── Makefile                     # Dev commands (run, test, lint, etc.)
+├── pyproject.toml               # Dependencies &amp; project config
+├── uv.lock                      # Lockfile (uv)
 └── README.md                    # This file
 ```
+
+---
 
 ## 🧪 Testing
 
 ```bash
-# Run all tests
-pytest tests/
-
-# Run with coverage
-pytest tests/ --cov=app --cov-report=term-missing
+# Run all tests with coverage
+make test
 
 # Run specific test file
 pytest tests/test_auth.py -v
 
-# Run in watch mode
+# Run with watch mode
 ptw tests/
 ```
 
-**Current Coverage:** 72% (28/28 tests passing)
+**Current Coverage:** 67% (28/28 tests passing)
 
 ### Test Files
 
@@ -184,51 +227,51 @@ ptw tests/
 - `test_crawler.py` — Website crawling, page parsing (5 tests)
 - `test_ingestion.py` — Text cleaning, chunking, reranking (11 tests)
 
+---
+
 ## 🔧 Configuration
 
 ### Database Connection
 
-Uses SQLAlchemy async sessions with PostgreSQL + pgvector:
+Uses SQLAlchemy async sessions with PostgreSQL + pgvector.
 
-```python
-# app/database.py
-DATABASE_URL = "postgresql+asyncpg://user:pass@localhost:5432/rag_docs"
-```
+### Background Jobs
+
+ARQ (Async Redis Queue) for long-running tasks like crawling and ingestion.
 
 ### LLM Configuration
 
-Supports multiple LLM providers via `app/llm/providers.py`:
-
-```python
-# Default: OpenAI
-# Can extend for: Claude, Gemini, local LLMs
-```
+Supports multiple LLM providers via `app/llm/providers.py` (currently OpenAI).
 
 ### Embedding Model
 
-Vector embeddings via OpenAI (configurable in `app/rag/embedding/embedder.py`):
+Vector embeddings via OpenAI (configurable in `app/rag/embedding/embedder.py`).
 
-```python
-# Supported: text-embedding-3-small, text-embedding-3-large
-```
+---
 
 ## 🐳 Docker Deployment
 
 ### Local Development
 
 ```bash
-docker-compose up -d
+# Start PostgreSQL and Redis
+make db-up
 
-# App runs on http://localhost:8000
-# PostgreSQL on localhost:5432
+# Run full stack
+make run
 ```
 
 ### Production Build
 
 ```bash
+# Build Docker image
 docker build -t rag-docs-platform .
+
+# Run container with env file
 docker run -p 8000:8000 --env-file .env rag-docs-platform
 ```
+
+---
 
 ## 📝 Database Schema
 
@@ -261,7 +304,7 @@ docker run -p 8000:8000 --env-file .env rag-docs-platform
 - `id` (UUID) — Primary key
 - `page_id` (FK) — Source page
 - `content` (Text) — Chunk text
-- `embedding` (pgvector) — Vector embedding
+- `embedding` (pgvector) — Vector embedding (1536 dims)
 - `metadata` (JSON) — Chunk metadata
 - `created_at` (Timestamp)
 
@@ -274,121 +317,50 @@ docker run -p 8000:8000 --env-file .env rag-docs-platform
 - `retrieved_context` (JSON) — Retrieved chunks
 - `created_at` (Timestamp)
 
+---
+
 ## 🔐 Security
 
-- **JWT Authentication** — Secure token-based authentication using python-jose
-- **Password Hashing** — Argon2 algorithm with pwdlib (recommended setup)
-- **User Isolation** — Ownership check on every website and query data access
-- **CORS Configured** — CORS origins, headers, credentials, and methods configured via application settings
-- **Rate Limiting** — In-memory sliding-window IP rate limiter implemented to protect API routes (configurable requests-per-minute target)
+- **JWT Authentication** — Secure token-based auth using python-jose
+- **Password Hashing** — Argon2 algorithm with pwdlib
+- **User Isolation** — Strict ownership checks on all data
+- **CORS Configured** — Customizable via settings
+- **Rate Limiting** — In-memory sliding-window IP rate limiter
+- **Input Validation** — Pydantic models for all requests
+
+---
 
 ## 📊 Performance Considerations
 
-### Current Implementation
-- **Concurrent Ingestion** — Pages are chunked, and embeddings are retrieved concurrently using `asyncio.gather` (network optimization) during background tasks before saving sequentially to prevent database session collision.
-- **Asynchronous Background Jobs** — Long-running crawling and embedding generation offloaded to an asynchronous ARQ worker.
-- **Pagination** — Implemented on page lists and history lists using `limit` and `offset` filters to scale up database retrieval query limits.
+- **Hybrid Search** — Combines semantic similarity (pgvector) and full-text search
+- **Reciprocal Rank Fusion** — Smart merging of search results
+- **Concurrent Embedding** — Async concurrent embedding generation during ingestion
+- **Asynchronous Background Tasks** — ARQ workers handle long-running jobs
+- **Pagination** — All list endpoints support `limit` and `offset`
 
-## 🚨 Common Issues
-
-### Issue: `NOT NULL constraint failed: pages.content_hash`
-**Solution:** Ensure `_content_hash()` helper in crawl_service is generating hashes for mocked test data.
-
-### Issue: `KeyError: 'email'` on signup
-**Solution:** Verify signup returns `TokenResponse` (not just `UserResponse`).
-
-### Issue: `.pyc` files in git changes
-**Solution:** Run `git rm --cached __pycache__/` and ensure `.gitignore` includes `__pycache__/` and `*.pyc`.
-
-### Issue: Database migration conflicts
-**Solution:** Run `alembic upgrade head` before starting the app.
-
-## 📖 Example Usage
-
-### 1. Signup
-
-```bash
-curl -X POST http://localhost:8000/api/auth/signup \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "user@example.com",
-    "password": "SecurePass123",
-    "full_name": "John Doe"
-  }'
-
-# Response:
-{
-  "access_token": "eyJ0eXAi...",
-  "token_type": "bearer",
-  "user": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "email": "user@example.com",
-    "full_name": "John Doe"
-  }
-}
-```
-
-### 2. Register Website
-
-```bash
-curl -X POST http://localhost:8000/api/documents \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "FastAPI Docs",
-    "base_url": "https://fastapi.tiangolo.com"
-  }'
-
-# Crawls website and returns:
-{
-  "id": "550e8400-e29b-41d4-a716-446655440001",
-  "name": "FastAPI Docs",
-  "base_url": "https://fastapi.tiangolo.com",
-  "total_pages": 42,
-  "created_at": "2024-01-15T10:30:00Z"
-}
-```
-
-### 3. Ask Question
-
-```bash
-curl -X POST http://localhost:8000/api/chat \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "website_id": "550e8400-e29b-41d4-a716-446655440001",
-    "question": "How do I create a FastAPI app?"
-  }'
-
-# Response:
-{
-  "id": "550e8400-e29b-41d4-a716-446655440002",
-  "question": "How do I create a FastAPI app?",
-  "answer": "To create a FastAPI app...",
-  "retrieved_context": [
-    {"page": "...", "content": "..."},
-    {"page": "...", "content": "..."}
-  ],
-  "created_at": "2024-01-15T10:35:00Z"
-}
-```
+---
 
 ## 🤝 Contributing
 
-1. Create feature branch: `git checkout -b feature/your-feature`
-2. Make changes and test: `pytest tests/`
-3. Format code: `black .` and `ruff check . --fix`
+1. Fork the repo
+2. Create feature branch: `git checkout -b feature/your-feature`
+3. Make changes and run checks: `make check`
 4. Commit: `git commit -m "feat: your feature"`
 5. Push: `git push origin feature/your-feature`
+6. Open a Pull Request
+
+---
 
 ## 📄 License
 
 MIT License — See LICENSE file for details.
 
+---
+
 ## 💬 Support
 
-For issues, questions, or suggestions, please open a GitHub issue or contact the maintainers.
+For issues, questions, or suggestions, please open a GitHub issue.
 
 ---
 
-**Built with ❤️ using FastAPI, LlamaIndex, and PostgreSQL**
+**Built with ❤️ using FastAPI, LlamaIndex, ARQ, and PostgreSQL**

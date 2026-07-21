@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.logging import get_logger
 from app.llm.llm_client import LLMClient
+from app.observability import get_error_tracker, get_tracer
 from app.prompts.rag_prompt import RetrievedChunk, build_rag_prompt
 from app.prompts.system_prompt import build_system_prompt
 from app.rag.retrieval.reranker import async_rerank_chunks
@@ -44,35 +45,76 @@ class QueryPipeline:
         website_id: UUID,
         website_name: str | None = None,
     ) -> QueryResult:
-        # 1. Retrieve — broad candidate pool vector similarity se
-        candidates = await self.retriever.retrieve(question, website_id)
+        tracer = get_tracer()
+        tracker = get_error_tracker()
 
-        # 2. Rerank — best top_k, precise order mein
-        top_chunks = await async_rerank_chunks(
-            question, candidates, top_k=settings.top_k
-        )
+        # Root trace start — ek user query = ek trace
+        trace = tracer.start_trace(
+            name="rag_query",
+            input={"question": question, "website_id": str(website_id)},
+        ) if tracer else None
 
-        # 3. Prompt build
-        retrieved_chunks = [
-            RetrievedChunk(
-                content=chunk.content,
-                source_url=chunk.source_url,
-                title=chunk.title,
+        try:
+            # ── Retrieval span ──
+            retrieval_span = (
+                tracer.start_span(trace, "retrieval", input={"query": question})
+                if tracer
+                else None
             )
-            for chunk in top_chunks
-        ]
+            candidates = await self.retriever.retrieve(question, website_id)
+            if tracer and retrieval_span:
+                tracer.end_span(retrieval_span, output={"chunks_retrieved": len(candidates)})
 
-        system_prompt = build_system_prompt(website_name)
-        user_prompt = build_rag_prompt(question, retrieved_chunks)
+            # ── Reranking span ──
+            rerank_span = (
+                tracer.start_span(trace, "reranking") if tracer else None
+            )
+            top_chunks = await async_rerank_chunks(
+                question, candidates, top_k=settings.top_k
+            )
+            if tracer and rerank_span:
+                tracer.end_span(rerank_span, output={"chunks_after_rerank": len(top_chunks)})
 
-        # 4. LLM call
-        answer = await self.llm_client.generate(system_prompt, user_prompt)
+            # 3. Prompt build
+            retrieved_chunks = [
+                RetrievedChunk(
+                    content=chunk.content,
+                    source_url=chunk.source_url,
+                    title=chunk.title,
+                )
+                for chunk in top_chunks
+            ]
 
-        context_summary = self._build_context_summary(top_chunks)
+            system_prompt = build_system_prompt(website_name)
+            user_prompt = build_rag_prompt(question, retrieved_chunks)
 
-        logger.info(f"Query answered using {len(top_chunks)} chunks")
+            # 4. LLM call
+            answer = await self.llm_client.generate(system_prompt, user_prompt)
 
-        return QueryResult(answer=answer, retrieved_context=context_summary)
+            if tracer and trace:
+                tracer.trace_llm_call(
+                    trace=trace,
+                    name="llm_response",
+                    model=settings.llm_model,
+                    input_messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    output=answer,
+                    usage={},
+                )
+                tracer.end_trace(trace, output=answer)
+
+            context_summary = self._build_context_summary(top_chunks)
+
+            logger.info(f"Query answered using {len(top_chunks)} chunks")
+
+            return QueryResult(answer=answer, retrieved_context=context_summary)
+
+        except Exception as e:
+            if tracker:
+                tracker.capture_exception(e)
+            raise
 
     @staticmethod
     def _build_context_summary(chunks: list) -> str:

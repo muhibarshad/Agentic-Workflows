@@ -7,15 +7,15 @@ from app.core.exceptions import AppException
 from app.core.logging import setup_logging, get_logger
 from app.core.middleware import (
     RequestLoggingMiddleware,
+    ObservabilityMiddleware,
     app_exception_handler,
     unhandled_exception_handler,
 )
+from app.observability import setup_observability
 from app.routers import auth, documents, chat
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.rate_limiter import RateLimitMiddleware
 
-from app.core.middleware import ObservabilityMiddleware
-from app.observability import setup_observability
 logger = get_logger(__name__)
 
 
@@ -33,6 +33,13 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.app_name} in {settings.app_env} mode")
 
     yield
+
+    # Cleanup Langfuse if initialized
+    from app.observability import get_tracer
+    tracer = get_tracer()
+    if hasattr(tracer, "flush"):
+        tracer.flush()
+        logger.info("Langfuse flushed")
 
     logger.info("Shutting down application")
 

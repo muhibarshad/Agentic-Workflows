@@ -8,7 +8,52 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.exceptions import AppException
 from app.core.logging import get_logger
 
+from app.observability import get_error_tracker
+
 logger = get_logger(__name__)
+
+class ObservabilityMiddleware(BaseHTTPMiddleware):
+    """
+    Every request ka latency log hoti hai.
+    Agar koi unhandled exception aaye — Sentry ko bhej do.
+    """
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        start_time = time.perf_counter()
+
+        try:
+            response = await call_next(request)
+            duration_ms = (time.perf_counter() - start_time) * 1000
+
+            logger.info(
+                "request_completed",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": response.status_code,
+                    "duration_ms": round(duration_ms, 2),
+                },
+            )
+            return response
+
+        except Exception as error:
+            duration_ms = (time.perf_counter() - start_time) * 1000
+
+            # Sentry ko exception bhejo — agar configured ho
+            tracker = get_error_tracker()
+            if tracker:
+                tracker.capture_exception(error)
+
+            logger.error(
+                "request_failed",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "duration_ms": round(duration_ms, 2),
+                    "error": str(error),
+                },
+            )
+            raise
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):

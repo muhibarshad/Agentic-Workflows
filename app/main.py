@@ -16,6 +16,41 @@ from app.core.rate_limiter import RateLimitMiddleware
 
 logger = get_logger(__name__)
 
+# =====================================================
+# Sentry Setup (if enabled)
+# =====================================================
+if settings.sentry_dsn:
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.starlette import StarletteIntegration
+
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        environment=settings.app_env,
+        enable_tracing=True,
+        traces_sample_rate=1.0,
+        profiles_sample_rate=1.0,
+        integrations=[
+            StarletteIntegration(),
+            FastApiIntegration(),
+        ],
+    )
+    logger.info("Sentry initialized")
+
+
+# =====================================================
+# Langfuse Setup (if enabled)
+# =====================================================
+if settings.langfuse_public_key and settings.langfuse_secret_key:
+    from langfuse import Langfuse
+
+    langfuse_client = Langfuse(
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key,
+        host=settings.langfuse_host,
+    )
+    logger.info(f"Langfuse initialized (host: {settings.langfuse_host})")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -29,6 +64,11 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.app_name} in {settings.app_env} mode")
 
     yield
+
+    # Cleanup Langfuse if initialized
+    if "langfuse_client" in globals():
+        langfuse_client.flush()
+        logger.info("Langfuse flushed")
 
     logger.info("Shutting down application")
 

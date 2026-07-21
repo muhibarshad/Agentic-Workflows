@@ -44,6 +44,11 @@ dependencies = [
     "sentence-transformers>=5.6.0",
     "arq>=0.28.0",
     "redis>=5.3.1",
+    
+    "sentry-sdk[fastapi]>=2.0.0",
+    "langfuse>=2.0.0",
+
+    
 ]
 
 [dependency-groups]

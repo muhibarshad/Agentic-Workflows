@@ -14,44 +14,12 @@ from app.routers import auth, documents, chat
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.rate_limiter import RateLimitMiddleware
 
+from app.core.middleware import ObservabilityMiddleware
+from app.observability import setup_observability
 logger = get_logger(__name__)
 
-# =====================================================
-# Sentry Setup (if enabled)
-# =====================================================
-if settings.sentry_dsn:
-    import sentry_sdk
-    from sentry_sdk.integrations.fastapi import FastApiIntegration
-    from sentry_sdk.integrations.starlette import StarletteIntegration
 
-    sentry_sdk.init(
-        dsn=settings.sentry_dsn,
-        environment=settings.app_env,
-        enable_tracing=True,
-        traces_sample_rate=1.0,
-        profiles_sample_rate=1.0,
-        integrations=[
-            StarletteIntegration(),
-            FastApiIntegration(),
-        ],
-    )
-    logger.info("Sentry initialized")
-
-
-# =====================================================
-# Langfuse Setup (if enabled)
-# =====================================================
-if settings.langfuse_public_key and settings.langfuse_secret_key:
-    from langfuse import Langfuse
-
-    langfuse_client = Langfuse(
-        public_key=settings.langfuse_public_key,
-        secret_key=settings.langfuse_secret_key,
-        host=settings.langfuse_host,
-    )
-    logger.info(f"Langfuse initialized (host: {settings.langfuse_host})")
-
-
+# routers yahan include karo jaise pehle se tha
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -60,15 +28,11 @@ async def lifespan(app: FastAPI):
     Shutdown: agar kabhi DB connections manually close karni hon,
     yahan 'yield' ke baad likhi jayengi.
     """
+    setup_observability()   #
     setup_logging()
     logger.info(f"Starting {settings.app_name} in {settings.app_env} mode")
 
     yield
-
-    # Cleanup Langfuse if initialized
-    if "langfuse_client" in globals():
-        langfuse_client.flush()
-        logger.info("Langfuse flushed")
 
     logger.info("Shutting down application")
 
@@ -94,6 +58,7 @@ app.add_middleware(
     allow_methods=settings.cors_allow_methods,
     allow_headers=settings.cors_allow_headers,
 )
+app.add_middleware(ObservabilityMiddleware)
 
 
 # =====================================================

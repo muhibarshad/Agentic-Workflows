@@ -619,3 +619,15 @@ uv run uvicorn app.main:app --reload
 
 # Terminal 2 — ARQ worker
 uv run arq app.worker.tasks.WorkerSettings
+
+# Sirf infrastructure (development daily use)
+docker compose up
+
+# Infrastructure + Langfuse (jab observability setup karna ho)
+docker compose --profile observability up
+
+# Infrastructure + API + Worker (jab poori app test karni ho)
+docker compose --profile app up
+
+# Sab kuch ek saath (production-like test)
+docker compose --profile app --profile observability up

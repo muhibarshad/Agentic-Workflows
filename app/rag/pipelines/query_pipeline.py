@@ -49,37 +49,51 @@ class QueryPipeline:
         tracker = get_error_tracker()
 
         # Root trace start — ek user query = ek trace
-        trace = (
-            tracer.start_trace(
-                name="rag_query",
-                input={"question": question, "website_id": str(website_id)},
-            )
-            if tracer
-            else None
-        )
+        trace = None
+        if tracer:
+            try:
+                trace = tracer.start_trace(
+                    name="rag_query",
+                    input={"question": question, "website_id": str(website_id)},
+                )
+            except Exception:
+                # If tracing fails, continue without it
+                trace = None
 
         try:
             # ── Retrieval span ──
-            retrieval_span = (
-                tracer.start_span(trace, "retrieval", input={"query": question})
-                if tracer
-                else None
-            )
+            retrieval_span = None
+            if tracer and trace:
+                try:
+                    retrieval_span = tracer.start_span(trace, "retrieval", input={"query": question})
+                except Exception:
+                    retrieval_span = None
+
             candidates = await self.retriever.retrieve(question, website_id)
+
             if tracer and retrieval_span:
-                tracer.end_span(
-                    retrieval_span, output={"chunks_retrieved": len(candidates)}
-                )
+                try:
+                    tracer.end_span(retrieval_span, output={"chunks_retrieved": len(candidates)})
+                except Exception:
+                    pass
 
             # ── Reranking span ──
-            rerank_span = tracer.start_span(trace, "reranking") if tracer else None
+            rerank_span = None
+            if tracer and trace:
+                try:
+                    rerank_span = tracer.start_span(trace, "reranking")
+                except Exception:
+                    rerank_span = None
+
             top_chunks = await async_rerank_chunks(
                 question, candidates, top_k=settings.top_k
             )
+
             if tracer and rerank_span:
-                tracer.end_span(
-                    rerank_span, output={"chunks_after_rerank": len(top_chunks)}
-                )
+                try:
+                    tracer.end_span(rerank_span, output={"chunks_after_rerank": len(top_chunks)})
+                except Exception:
+                    pass
 
             # 3. Prompt build
             retrieved_chunks = [
@@ -98,18 +112,21 @@ class QueryPipeline:
             answer = await self.llm_client.generate(system_prompt, user_prompt)
 
             if tracer and trace:
-                tracer.trace_llm_call(
-                    trace=trace,
-                    name="llm_response",
-                    model=settings.llm_model,
-                    input_messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    output=answer,
-                    usage={},
-                )
-                tracer.end_trace(trace, output=answer)
+                try:
+                    tracer.trace_llm_call(
+                        trace=trace,
+                        name="llm_response",
+                        model=settings.llm_model,
+                        input_messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        output=answer,
+                        usage={},
+                    )
+                    tracer.end_trace(trace, output=answer)
+                except Exception:
+                    pass
 
             context_summary = self._build_context_summary(top_chunks)
 
@@ -119,7 +136,11 @@ class QueryPipeline:
 
         except Exception as e:
             if tracker:
-                tracker.capture_exception(e)
+                try:
+                    tracker.capture_exception(e)
+                except Exception:
+                    # If error tracking fails, just continue
+                    pass
             raise
 
     @staticmethod

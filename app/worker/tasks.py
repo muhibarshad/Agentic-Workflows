@@ -6,6 +6,11 @@ from app.core.logging import get_logger
 from app.database import AsyncSessionLocal
 
 # Force-import SQLAlchemy models to populate the declarative registry
+import app.models.user
+import app.models.website
+import app.models.page
+import app.models.chunk
+import app.models.chat
 
 logger = get_logger(__name__)
 

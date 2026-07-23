@@ -179,15 +179,26 @@ async def get_job_status(job_id: str) -> JobResponse:
     job = Job(job_id, redis)
     job_status = await job.status()
     result = None
+    task = None
 
-    if job_status == JobStatus.complete:
-        info = await job.result_info()
-        result = info.result if info else None
+    # Get result info regardless of status
+    info = await job.result_info()
+    if info:
+        # Check if the job failed (info.success will be False or check if info.result is an exception)
+        if hasattr(info, 'success') and not info.success:
+            result = {"error": str(info.result) if info.result else "Unknown error"}
+        elif job_status == JobStatus.complete:
+            result = info.result
+        
+        # Try to get the task name from the function if available
+        if hasattr(info, 'function'):
+            task = info.function
 
     await redis.close()
 
     return JobResponse(
         job_id=job_id,
-        status=job_status.value,  # queued/in_progress/complete/failed
+        status=job_status.value,  # queued/in_progress/complete/not_found/deferred
         result=result,
+        task=task,
     )

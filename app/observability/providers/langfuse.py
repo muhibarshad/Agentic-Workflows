@@ -21,16 +21,29 @@ class LangfuseTracer(BaseTracer):
 
     def start_trace(self, name: str, input: dict | None = None) -> Any:
         # One trace = one user query (root level)
-        return self.client.trace(name=name, input=input)
+        # Use start_observation with as_type='span' as root trace observation
+        return self.client.start_observation(
+            as_type="span",
+            name=name,
+            input=input,
+            trace_name=name,
+        )
 
     def end_trace(self, trace: Any, output: str | None = None) -> None:
-        trace.update(output=output)
+        if hasattr(trace, "update"):
+            trace.update(output=output)
+        if hasattr(trace, "end"):
+            trace.end()
         # Flush sends buffered data to Langfuse immediately
         self.client.flush()
 
     def start_span(self, trace: Any, name: str, input: dict | None = None) -> Any:
         # One span = one step inside the pipeline (retrieval, rerank, etc.)
-        return trace.span(name=name, input=input)
+        return self.client.start_observation(
+            as_type="span",
+            name=name,
+            input=input,
+        )
 
     def end_span(
         self,
@@ -38,7 +51,10 @@ class LangfuseTracer(BaseTracer):
         output: dict | None = None,
         metadata: dict | None = None,
     ) -> None:
-        span.end(output=output, metadata=metadata)
+        if hasattr(span, "update"):
+            span.update(output=output, metadata=metadata)
+        if hasattr(span, "end"):
+            span.end()
 
     def trace_llm_call(
         self,
@@ -51,7 +67,8 @@ class LangfuseTracer(BaseTracer):
     ) -> None:
         # "generation" is Langfuse's special type for LLM calls
         # Shows token cost + latency separately in dashboard
-        generation = trace.generation(
+        generation = self.client.start_observation(
+            as_type="generation",
             name=name,
             model=model,
             input=input_messages,

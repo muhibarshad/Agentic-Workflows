@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from sentence_transformers import CrossEncoder
 
+from app.config import settings
 from app.core.logging import get_logger
 from app.models.chunk import Chunk
 from app.rag.retrieval import algorithm_ranker
@@ -28,6 +29,9 @@ def _get_reranker() -> CrossEncoder | None:
 
     device auto-detect: CUDA available hai to GPU, warna CPU.
     """
+    if not settings.use_hf_reranker:
+        logger.info("USE_HF_RERANKER is False — skipping HF model load")
+        return None
     logger.info(f"Loading BGE reranker model: {_MODEL_NAME}")
     try:
         reranker = CrossEncoder(
@@ -64,6 +68,10 @@ def _rerank_sync(query: str, chunks: list[Chunk], top_k: int) -> list[Chunk]:
     """
     if not chunks:
         return []
+
+    if not settings.use_hf_reranker:
+        logger.info("USE_HF_RERANKER is False — using algorithmic reranker")
+        return algorithm_ranker.rerank_chunks(query, chunks, top_k)
 
     reranker = _get_reranker()
 

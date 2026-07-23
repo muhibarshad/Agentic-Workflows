@@ -90,6 +90,11 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
         app.add_exception_handler(AppException, app_exception_handler)
     """
     logger.warning(f"AppException: {exc.message} (status={exc.status_code})")
+    
+    # Sentry ko AppException bhi bhejo
+    tracker = get_error_tracker()
+    if tracker:
+        tracker.capture_exception(exc)
 
     return JSONResponse(
         status_code=exc.status_code,
@@ -104,6 +109,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     traceback kabhi na dikhe.
     """
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    
+    # Sentry ko unhandled exception bhi bhejo
+    tracker = get_error_tracker()
+    if tracker:
+        tracker.capture_exception(exc)
 
     return JSONResponse(
         status_code=500,

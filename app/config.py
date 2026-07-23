@@ -119,6 +119,7 @@ class Settings(BaseSettings):
     # Observability
     # =====================================================
     sentry_dsn: str | None = Field(None, alias="SENTRY_DSN")
+    sentry_send_default_pii: bool = Field(False, alias="SENTRY_SEND_DEFAULT_PII")
     langfuse_public_key: str | None = Field(None, alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: str | None = Field(None, alias="LANGFUSE_SECRET_KEY")
     langfuse_host: str = Field("http://localhost:3000", alias="LANGFUSE_HOST")

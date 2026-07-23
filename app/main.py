@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
     Shutdown: agar kabhi DB connections manually close karni hon,
     yahan 'yield' ke baad likhi jayengi.
     """
-    setup_observability()   #
+    setup_observability()  #
     setup_logging()
     logger.info(f"Starting {settings.app_name} in {settings.app_env} mode")
 
@@ -36,6 +36,7 @@ async def lifespan(app: FastAPI):
 
     # Cleanup Langfuse if initialized
     from app.observability import get_tracer
+
     tracer = get_tracer()
     if hasattr(tracer, "flush"):
         tracer.flush()

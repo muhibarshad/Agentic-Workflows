@@ -16,6 +16,7 @@ def setup_observability() -> None:
 
     if settings.sentry_dsn:
         from app.observability.providers.sentry import SentryErrorTracker
+
         _error_tracker = SentryErrorTracker(
             dsn=settings.sentry_dsn,
             environment=settings.app_env,
@@ -24,6 +25,7 @@ def setup_observability() -> None:
 
     if settings.langfuse_public_key and settings.langfuse_secret_key:
         from app.observability.providers.langfuse import LangfuseTracer
+
         _tracer = LangfuseTracer(
             public_key=settings.langfuse_public_key,
             secret_key=settings.langfuse_secret_key,

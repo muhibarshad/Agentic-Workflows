@@ -16,11 +16,11 @@ def setup_observability() -> None:
 
     if settings.sentry_dsn:
         from app.observability.providers.sentry import SentryErrorTracker
-
         _error_tracker = SentryErrorTracker(
             dsn=settings.sentry_dsn,
             environment=settings.app_env,
             debug=settings.debug,
+            send_default_pii=settings.sentry_send_default_pii,
         )
 
     if settings.langfuse_public_key and settings.langfuse_secret_key:

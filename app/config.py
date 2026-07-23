@@ -113,15 +113,15 @@ class Settings(BaseSettings):
     # =====================================================
     # Logging
     # =====================================================
-    log_level: str = Field(..., alias="LOG_LEVEL")# =====================================================
+    log_level: str = Field(
+        ..., alias="LOG_LEVEL"
+    )  # =====================================================
     # Observability
     # =====================================================
     sentry_dsn: str | None = Field(None, alias="SENTRY_DSN")
     langfuse_public_key: str | None = Field(None, alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: str | None = Field(None, alias="LANGFUSE_SECRET_KEY")
-    langfuse_host: str = Field("http://localhost:3000", alias="LANGFUSE_HOST")  
-    
-    
+    langfuse_host: str = Field("http://localhost:3000", alias="LANGFUSE_HOST")
 
     model_config = SettingsConfigDict(
         env_file=".env",

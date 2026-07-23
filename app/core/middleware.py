@@ -12,6 +12,7 @@ from app.observability import get_error_tracker
 
 logger = get_logger(__name__)
 
+
 class ObservabilityMiddleware(BaseHTTPMiddleware):
     """
     Every request ka latency log hoti hai.

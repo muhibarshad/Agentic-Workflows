@@ -185,13 +185,13 @@ async def get_job_status(job_id: str) -> JobResponse:
     info = await job.result_info()
     if info:
         # Check if the job failed (info.success will be False or check if info.result is an exception)
-        if hasattr(info, 'success') and not info.success:
+        if hasattr(info, "success") and not info.success:
             result = {"error": str(info.result) if info.result else "Unknown error"}
         elif job_status == JobStatus.complete:
             result = info.result
-        
+
         # Try to get the task name from the function if available
-        if hasattr(info, 'function'):
+        if hasattr(info, "function"):
             task = info.function
 
     await redis.close()

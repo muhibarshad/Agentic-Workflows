@@ -50,14 +50,20 @@ class QueryPipeline:
         logger.debug("QueryPipeline.run() called — checking for tracer...")
         tracer = get_tracer()
         tracker = get_error_tracker()
-        logger.debug(f"get_tracer() returned: {type(tracer).__name__ if tracer else None}")
+        logger.debug(
+            f"get_tracer() returned: {type(tracer).__name__ if tracer else None}"
+        )
 
         # Root trace start — ek user query = ek trace
         trace = None
         if tracer:
             try:
-                truncated_question = question[:80] + "..." if len(question) > 80 else question
-                logger.debug(f"Starting Langfuse trace for question: {truncated_question}")
+                truncated_question = (
+                    question[:80] + "..." if len(question) > 80 else question
+                )
+                logger.debug(
+                    f"Starting Langfuse trace for question: {truncated_question}"
+                )
                 trace = tracer.start_trace(
                     name="rag_query",
                     input={
@@ -78,7 +84,9 @@ class QueryPipeline:
             retrieval_span = None
             if tracer and trace:
                 try:
-                    retrieval_span = tracer.start_span(trace, "retrieval", input={"query": question})
+                    retrieval_span = tracer.start_span(
+                        trace, "retrieval", input={"query": question}
+                    )
                 except Exception:
                     retrieval_span = None
 
@@ -86,7 +94,9 @@ class QueryPipeline:
 
             if tracer and retrieval_span:
                 try:
-                    tracer.end_span(retrieval_span, output={"chunks_retrieved": len(candidates)})
+                    tracer.end_span(
+                        retrieval_span, output={"chunks_retrieved": len(candidates)}
+                    )
                 except Exception:
                     pass
 
@@ -104,7 +114,9 @@ class QueryPipeline:
 
             if tracer and rerank_span:
                 try:
-                    tracer.end_span(rerank_span, output={"chunks_after_rerank": len(top_chunks)})
+                    tracer.end_span(
+                        rerank_span, output={"chunks_after_rerank": len(top_chunks)}
+                    )
                 except Exception:
                     pass
 

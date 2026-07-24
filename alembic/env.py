@@ -10,8 +10,20 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # =====================================================
 # Agar yahan import nahi kiya to Base.metadata khaali rahega
 # aur alembic ko pata hi nahi chalega ke konse tables banane hain.
+# CRITICAL: Models MUST be imported here so they register with Base.metadata
+#           YEH NA KARNE PAR ALEMBIC SAB TABLES DROP KARNE KI KOSHISH KAREGA!
 from app.database import Base
 from app.config import settings
+from app.models import Chat, Chunk, Page, User, Website, IngestionStatus  # noqa: F401
+
+# =====================================================
+# ⚠️  LINTER PROTECTION — DO NOT REMOVE!
+# =====================================================
+# Yeh niche wali line LINTER ko samjhati hai ke upar ke models
+# "unused" nahi hain — inka side effect (Base.metadata registration)
+# ke liye inhe import kiya gaya hai.
+# Is line ko hatane se ruff/black models ko remove kar dega!
+assert all([Chat, Chunk, Page, User, Website, IngestionStatus])
 
 # Alembic Config object — yeh alembic.ini ki values ko access deta hai
 config = context.config

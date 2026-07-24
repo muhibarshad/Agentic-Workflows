@@ -631,3 +631,6 @@ docker compose --profile app up
 
 # Sab kuch ek saath (production-like test)
 docker compose --profile app --profile observability up
+
+ALTER USER muhib WITH PASSWORD 'pppppp';
+psql -h 127.0.0.1 -p 5434 -U muhib -d postgres

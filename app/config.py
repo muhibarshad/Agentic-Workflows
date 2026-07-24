@@ -66,10 +66,7 @@ class Settings(BaseSettings):
     chunk_size: int = Field(..., alias="CHUNK_SIZE")
     chunk_overlap: int = Field(..., alias="CHUNK_OVERLAP")
     top_k: int = Field(..., alias="TOP_K")
-    use_hf_reranker: bool = Field(
-        default=False, 
-        alias="USE_HF_RERANKER"
-    )
+    use_hf_reranker: bool = Field(default=False, alias="USE_HF_RERANKER")
 
     # =====================================================
     # Crawl4AI

@@ -14,7 +14,13 @@ class SentryErrorTracker(BaseErrorTracker):
     and change setup.py — nothing else in the app changes.
     """
 
-    def __init__(self, dsn: str, environment: str, debug: bool = False, send_default_pii: bool = False) -> None:
+    def __init__(
+        self,
+        dsn: str,
+        environment: str,
+        debug: bool = False,
+        send_default_pii: bool = False,
+    ) -> None:
         sentry_sdk.init(
             dsn=dsn,
             environment=environment,

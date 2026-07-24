@@ -68,7 +68,9 @@ class ChatService:
             retrieved_context=result.retrieved_context,
         )
 
-        logger.info(f"Chat saved: {chat.id} for website {data.website_id}, session={session_id}")
+        logger.info(
+            f"Chat saved: {chat.id} for website {data.website_id}, session={session_id}"
+        )
 
         # Chat model mein session_id field nahi hai, isliye manually construct
         # karte hain response — model_validate chat object se fields le lo,

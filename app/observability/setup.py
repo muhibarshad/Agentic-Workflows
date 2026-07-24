@@ -1,3 +1,5 @@
+import os
+
 from app.config import settings
 from app.core.logging import get_logger
 from app.observability.error_tracker import BaseErrorTracker
@@ -18,6 +20,11 @@ def setup_observability() -> None:
     global _error_tracker, _tracer
 
     logger.info("Setting up observability tools...")
+    
+    # 🔧 CRITICAL: Set OTEL_SERVICE_NAME BEFORE any Langfuse/OTel initialization
+    # This fixes "unknown_service" in Langfuse trace metadata
+    os.environ.setdefault("OTEL_SERVICE_NAME", settings.otel_service_name)
+    logger.debug(f"OTEL_SERVICE_NAME: {os.environ.get('OTEL_SERVICE_NAME')}")
     
     logger.debug(f"SENTRY_DSN is set: {bool(settings.sentry_dsn)}")
     logger.debug(f"LANGFUSE_PUBLIC_KEY is set: {bool(settings.langfuse_public_key)}")
@@ -43,6 +50,8 @@ def setup_observability() -> None:
             public_key=settings.langfuse_public_key,
             secret_key=settings.langfuse_secret_key,
             host=settings.langfuse_host,
+            environment=settings.app_env,
+            release=f"{settings.app_name}:{settings.app_env}",
         )
         logger.info("Langfuse tracer initialized.")
     else:

@@ -17,6 +17,15 @@ class Settings(BaseSettings):
     debug: bool = Field(..., alias="DEBUG")
 
     # =====================================================
+    # OpenTelemetry / Observability Service Name
+    # (Fix for Langfuse service.name showing "unknown_service")
+    # =====================================================
+    otel_service_name: str = Field(
+        default="rag-docs-api",
+        alias="OTEL_SERVICE_NAME",
+    )
+
+    # =====================================================
     # Server
     # =====================================================
     host: str = Field(..., alias="HOST")

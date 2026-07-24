@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,8 +31,12 @@ class ChatService:
            personalize karne ke liye)
         2. Ingestion complete hai ya nahi check karo — warna user ko
            confusing "no context found" jawab milega
-        3. Query pipeline chalao
-        4. Result history mein save karo
+        3. Session ID: agar frontend ne nahi diya to auto-generate karo
+           (taake Langfuse Sessions mein grouping ho jaye bina frontend ke)
+        4. Query pipeline chalao (with user_id + session_id for Langfuse)
+        5. Result history mein save karo
+        6. Session ID response mein wapas bhejo taake frontend agle
+           request mein reuse kare
         """
         website = await self.website_repo.get_by_id_and_user(data.website_id, user_id)
         if website is None:
@@ -43,11 +47,17 @@ class ChatService:
                 "This website hasn't been ingested yet — run ingestion first"
             )
 
+        # Auto-generate session_id if frontend didn't pass one
+        # Format: "sess-{uuid}" — makes it easy to recognize in Langfuse dashboard
+        session_id = data.session_id or f"sess-{uuid4()}"
+
         pipeline = QueryPipeline(self.db)
         result = await pipeline.run(
             question=data.question,
             website_id=data.website_id,
             website_name=website.name,
+            user_id=user_id,
+            session_id=session_id,
         )
 
         chat = await self.chat_repo.create(
@@ -58,9 +68,14 @@ class ChatService:
             retrieved_context=result.retrieved_context,
         )
 
-        logger.info(f"Chat saved: {chat.id} for website {data.website_id}")
+        logger.info(f"Chat saved: {chat.id} for website {data.website_id}, session={session_id}")
 
-        return ChatResponse.model_validate(chat)
+        # Chat model mein session_id field nahi hai, isliye manually construct
+        # karte hain response — model_validate chat object se fields le lo,
+        # phir session_id extra add kar do.
+        chat_data = ChatResponse.model_validate(chat)
+        chat_data.session_id = session_id
+        return chat_data
 
     async def get_history(
         self,

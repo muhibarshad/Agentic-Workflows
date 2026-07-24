@@ -44,6 +44,8 @@ class QueryPipeline:
         question: str,
         website_id: UUID,
         website_name: str | None = None,
+        user_id: UUID | None = None,
+        session_id: str | None = None,
     ) -> QueryResult:
         logger.debug("QueryPipeline.run() called — checking for tracer...")
         tracer = get_tracer()
@@ -58,7 +60,12 @@ class QueryPipeline:
                 logger.debug(f"Starting Langfuse trace for question: {truncated_question}")
                 trace = tracer.start_trace(
                     name="rag_query",
-                    input={"question": question, "website_id": str(website_id)},
+                    input={
+                        "question": question,
+                        "website_id": str(website_id),
+                    },
+                    user_id=user_id,
+                    session_id=session_id,
                 )
                 logger.debug("Trace started successfully")
             except Exception as e:

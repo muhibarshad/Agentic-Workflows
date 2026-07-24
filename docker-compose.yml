@@ -1,15 +1,24 @@
 services:
-  # ── PostgreSQL + pgvector ─────────────────────────────────────────
-  # Profile nahi = har command pe chalta hai
+# ══════════════════════════════════════════════════════════════════
+# DEVELOPMENT SETUP:
+#   App uses SYSTEM PostgreSQL (sudo systemctl postgresql, port 5434)
+#   + SYSTEM Redis (sudo systemctl redis-server, port 6379)
+#   The below db/redis services are ONLY for PRODUCTION (profile: app)
+# ══════════════════════════════════════════════════════════════════
+
+  # ── PostgreSQL + pgvector (production docker only, profile: app) ──
+  # DEV NOTE: In dev, use system Postgres (port 5434). This service is
+  # only used when running the whole stack via "docker compose --profile app up"
   db:
     image: pgvector/pgvector:pg16
     container_name: rag_postgres
+    profiles: [app]
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: postgres123
       POSTGRES_DB: rag_docs_db
     ports:
-      - "5432:5432"
+      - "5435:5432"  # host port 5435 to AVOID conflict with system postgres (5434)
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,12 +27,15 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── Redis ─────────────────────────────────────────────────────────
+  # ── Redis (production docker only, profile: app) ──────────────────
+  # DEV NOTE: In dev, use system Redis (port 6379). This service is
+  # only used when running the whole stack via "docker compose --profile app up"
   redis:
     image: redis:7-alpine
     container_name: rag_redis
+    profiles: [app]
     ports:
-      - "6380:6379"   # host:container
+      - "6381:6379"  # host port 6381 to AVOID conflict with system redis (6379)
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -32,6 +44,7 @@ services:
 # ══════════════════════════════════════════════════════════════════
   #  LANGFUSE v3 STACK (profile: observability)
   #  v3 needs: Postgres + ClickHouse + Redis + MinIO(S3) + web + worker
+  #  ALWAYS run via docker (even in dev)
   # ══════════════════════════════════════════════════════════════════
 
   # ── Langfuse Postgres (metadata / transactional) ──────────────────
@@ -179,7 +192,8 @@ services:
 #   langfuse_clickhouse_logs:
 #   langfuse_minio_data:
 
-  # ── FastAPI Application ───────────────────────────────────────────
+  # ── FastAPI Application (production docker only, profile: app) ───
+  # DEV NOTE: In dev, run via "make server" or "make run"
   api:
     build:
       context: .
@@ -189,7 +203,8 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/rag_docs_db
+      # NOTE: db:5432 connects to docker internal port NOT host! Host 5435 is for external access only!
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres123@db:5432/rag_docs_db
       REDIS_URL: redis://redis:6379/0
       LANGFUSE_HOST: http://langfuse-server:3000
     ports:
@@ -202,7 +217,8 @@ services:
     volumes:
       - ./app:/app/app
 
-  # ── Background Worker ─────────────────────────────────────────────
+  # ── Background Worker (production docker only, profile: app) ─────
+  # DEV NOTE: In dev, run via "make worker"
   worker:
     build:
       context: .
@@ -213,7 +229,8 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/rag_docs_db
+      # Same: docker internal ports!
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres123@db:5432/rag_docs_db
       REDIS_URL: redis://redis:6379/0
     depends_on:
       db:

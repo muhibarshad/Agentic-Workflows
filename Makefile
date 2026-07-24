@@ -13,17 +13,21 @@ help:
 	@echo "RAG Docs Platform — Development Commands"
 	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 	@echo ""
-	@echo "  make run                    - Full pipeline: format → lint → test → DB infra → migrate gen+head → postman sync → server + worker"
-	@echo "  make server                 - Start infrastructure + FastAPI dev server (port 8000)"
+	@echo "  NOTE: Uses SYSTEM Postgres (port 5434) + SYSTEM Redis (port 6379)"
+	@echo "        (sudo systemctl start postgresql redis-server)"
+	@echo ""
+	@echo "  make run                    - Full pipeline: format → lint → test → migrate-upgrade → postman sync → observability → server + worker"
+	@echo "  make server                 - Start Langfuse observability + migrate + FastAPI dev server (port 8000)"
 	@echo "  make worker                 - Start only the background ARQ worker"
-	@echo "  make db-up                  - Start Postgres + Redis + Observability via docker-compose"
-	@echo "  make observability-up       - Start only Langfuse observability stack"
+	@echo "  make db-up                  - (No-op) Uses system Postgres/Redis, not docker"
+	@echo "  make observability-up       - Start only Langfuse observability stack (docker)"
 	@echo "  make observability-down     - Stop Langfuse observability stack"
 	@echo ""
 	@echo "  📀 Database Migration Commands"
 	@echo "  ───────────────────────────────"
-	@echo "  make migrate-generate       - Alembic: detect model changes → generate new migration file"
-	@echo "                                (Override message: make migrate-generate MSG=\"add users table\")"
+	@echo "  make migrate-generate       - ⚠️  Alembic: detect MODEL CHANGES → generate NEW migration file"
+	@echo "                                (Run ONLY when you CHANGE models in app/models/*.py!)"
+	@echo "                                (Custom message: make migrate-generate MSG=\"add users table\")"
 	@echo "  make migrate-upgrade        - Alembic: upgrade database to LATEST migration (head)"
 	@echo "  make migrate-downgrade      - Alembic: rollback LAST migration (1 step down)"
 	@echo "  make migrate-history        - Alembic: show migration history / current version"
@@ -51,19 +55,40 @@ test:
 	.venv/bin/pytest tests/ --cov=app --cov-report=term-missing
 
 # ── Database Migration Commands (Alembic) ──────────────────────────────
+# NOTE: Uses SYSTEM Postgres (port 5434 from .env), not docker!
+#       sudo systemctl start postgresql redis-server
 
-migrate-generate: db-up
-	@echo "━━━ 📀 Generating Alembic Migration ━━━━━━━━━━━━━━━━━━━━━━━━━"
+# SAFE Auto-Generate:
+#   1. Runs alembic autogenerate
+#   2. Checks if new file is EMPTY (has no actual migration operations)
+#      Rules for "empty":
+#        - Contains NO "op." commands (no create_table, add_column, drop_index etc.)
+#   3. If EMPTY → DELETES the file automatically (no trash files!)
+#   4. If REAL CHANGES → keeps file, prints confirmation
+migrate-generate:
+	@echo "━━━ 📀 Generating Alembic Migration (SAFE: empty = auto-delete) ━━━"
 	@echo "    Message: \"$(MSG)\""
 	@echo ""
-	@# Wait 1s to ensure Postgres is up (if it was just started via db-up)
-	@sleep 1
-	.venv/bin/alembic revision --autogenerate -m "$(MSG)"
+	@BEFORE_COUNT=$$(ls alembic/versions/*.py 2>/dev/null | wc -l); \
+	.venv/bin/alembic revision --autogenerate -m "$(MSG)"; \
+	AFTER_COUNT=$$(ls alembic/versions/*.py 2>/dev/null | wc -l); \
+	if [ $$AFTER_COUNT -gt $$BEFORE_COUNT ]; then \
+		NEW_FILE=$$(ls -t alembic/versions/*.py | head -1); \
+		if ! grep -q 'op\.' $$NEW_FILE; then \
+			echo "    ℹ️  No actual model changes detected (no op. commands) — deleting empty migration."; \
+			echo "       $$NEW_FILE removed."; \
+			rm -f $$NEW_FILE; \
+		else \
+			echo "    ✅ NEW MIGRATION FILE SAVED: $$NEW_FILE"; \
+			echo "       Review this file before applying in production!"; \
+		fi; \
+	else \
+		echo "    ℹ️  No new migration file created."; \
+	fi
 
-migrate-upgrade: db-up
+migrate-upgrade:
 	@echo "━━━ ⬆️  Applying Migrations (upgrade to head) ━━━━━━━━━━━━━━━━━"
 	@echo ""
-	@sleep 1
 	.venv/bin/alembic upgrade head
 
 migrate-downgrade:
@@ -108,9 +133,13 @@ server: observability-up migrate-upgrade
 worker:
 	.venv/bin/arq app.worker.tasks.WorkerSettings
 
-db-up: observability-up
-	@echo "━━━ 🗄️  Starting Postgres + Redis ━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	docker compose up -d db redis
+# NOTE: System Postgres/Redis, not docker!
+db-up:
+	@echo "━━━ 🗄️  System Postgres + Redis (no docker!) ━━━━━━━━━━━━━━━━━"
+	@echo "    Make sure these are running:"
+	@echo "      sudo systemctl start postgresql redis-server"
+	@echo "      sudo systemctl status postgresql redis-server"
+	@echo ""
 
 # ── Combined commands ─────────────────────────────────────────────────
 
@@ -121,11 +150,12 @@ check: format lint test
 
 # Full pipeline:
 #   1. Code Quality (format → lint → test)
-#   2. Infrastructure (db-up: observability + postgres + redis)
-#   3. Database (migrate-generate → migrate-upgrade HEAD)
-#   4. API Sync (postman-sync)
+#   2. Database (SAFE migrate-generate: creates only if REAL model changes exist, empty = auto-deleted
+#                 → migrate-upgrade HEAD — applies any pending migrations)
+#   3. API Sync (postman-sync)
+#   4. Observability (Langfuse via docker)
 #   5. Run App (server + worker)
-run: format lint test db-up migrate-generate migrate-upgrade postman-sync
+run: format lint test migrate-generate migrate-upgrade postman-sync observability-up
 	@echo ""
 	@echo "━━━ 🚀 Starting API server + Worker ━━━━━━━━━━━━━━━━━━━━━━━━━"
 	@echo "    API:       http://127.0.0.1:8000"

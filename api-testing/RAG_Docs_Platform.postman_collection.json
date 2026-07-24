@@ -340,7 +340,7 @@
             "description": "Ask a question about a website's documentation",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"website_id\": \"{{website_id}}\",\n  \"question\": \"string\"\n}",
+              "raw": "{\n  \"website_id\": \"{{website_id}}\",\n  \"question\": \"string\",\n  \"session_id\": {}\n}",
               "options": {
                 "raw": {
                   "language": "json"

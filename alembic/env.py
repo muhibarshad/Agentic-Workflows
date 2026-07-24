@@ -11,9 +11,17 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Agar yahan import nahi kiya to Base.metadata khaali rahega
 # aur alembic ko pata hi nahi chalega ke konse tables banane hain.
 from app.database import Base
+from app.config import settings
 
 # Alembic Config object — yeh alembic.ini ki values ko access deta hai
 config = context.config
+
+# =====================================================
+# Override sqlalchemy.url from .env (settings.DATABASE_URL)
+# =====================================================
+# Yeh zaroori hai taake alembic hamesha .env wali URL use kare,
+# na ke alembic.ini mein hardcoded purani URL.
+config.set_main_option("sqlalchemy.url", settings.database_url)
 
 # Logging setup (alembic.ini mein [loggers] section se aata hai)
 if config.config_file_name is not None:

@@ -15,6 +15,14 @@ class ChatQueryRequest(BaseModel):
 
     website_id: UUID
     question: str = Field(..., min_length=1, max_length=2000)
+    session_id: str | None = Field(
+        default=None,
+        description=(
+            "Optional conversation/session ID. "
+            "Pass same ID for all messages in same chat thread to "
+            "group them in Langfuse Sessions dashboard."
+        ),
+    )
 
 
 # =====================================================
@@ -25,7 +33,8 @@ class ChatQueryRequest(BaseModel):
 class ChatResponse(BaseModel):
     """
     RAG pipeline chalne ke baad final response —
-    question, answer, aur transparency ke liye retrieved context.
+    question, answer, transparency ke liye retrieved context,
+    aur session_id (taake frontend agle request mein reuse kare).
     """
 
     id: UUID
@@ -34,6 +43,15 @@ class ChatResponse(BaseModel):
     answer: str
     retrieved_context: str | None = None
     created_at: datetime
+    session_id: str | None = Field(
+        default=None,
+        description=(
+            "Session ID for Langfuse conversation grouping. "
+            "Frontend ko isko agle request mein ChatQueryRequest.session_id "
+            "ke taur pe wapas bhejna hai taake poori conversation ek "
+            "hi session mein group ho."
+        ),
+    )
 
     model_config = ConfigDict(from_attributes=True)
 

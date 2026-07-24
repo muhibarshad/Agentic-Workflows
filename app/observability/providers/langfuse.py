@@ -21,17 +21,22 @@ class LangfuseTracer(BaseTracer):
 
     def start_trace(self, name: str, input: dict | None = None) -> Any:
         # One trace = one user query (root level)
-        # Use start_observation with as_type='span' as root trace observation
-        return self.client.start_observation(
+        # Use start_observation with as_type="span" as root trace observation
+        obs = self.client.start_observation(
             as_type="span",
             name=name,
             input=input,
-            trace_name=name,
         )
+        # Set trace-level input
+        if hasattr(obs, "set_trace_io"):
+            obs.set_trace_io(input=input)
+        return obs
 
     def end_trace(self, trace: Any, output: str | None = None) -> None:
-        if hasattr(trace, "update"):
-            trace.update(output=output)
+        # Set trace-level output
+        if hasattr(trace, "set_trace_io"):
+            trace.set_trace_io(output=output)
+        # End the root span
         if hasattr(trace, "end"):
             trace.end()
         # Flush sends buffered data to Langfuse immediately
@@ -39,6 +44,7 @@ class LangfuseTracer(BaseTracer):
 
     def start_span(self, trace: Any, name: str, input: dict | None = None) -> Any:
         # One span = one step inside the pipeline (retrieval, rerank, etc.)
+        # The 'trace' is already a LangfuseSpan; it manages context propagation
         return self.client.start_observation(
             as_type="span",
             name=name,
@@ -51,8 +57,16 @@ class LangfuseTracer(BaseTracer):
         output: dict | None = None,
         metadata: dict | None = None,
     ) -> None:
+        # Update the span with output/metadata first
         if hasattr(span, "update"):
-            span.update(output=output, metadata=metadata)
+            update_kwargs = {}
+            if output is not None:
+                update_kwargs["output"] = output
+            if metadata is not None:
+                update_kwargs["metadata"] = metadata
+            if update_kwargs:
+                span.update(**update_kwargs)
+        # End the span
         if hasattr(span, "end"):
             span.end()
 
@@ -67,12 +81,16 @@ class LangfuseTracer(BaseTracer):
     ) -> None:
         # "generation" is Langfuse's special type for LLM calls
         # Shows token cost + latency separately in dashboard
-        generation = self.client.start_observation(
-            as_type="generation",
-            name=name,
-            model=model,
-            input=input_messages,
-            output=output,
-            usage=usage,
-        )
+        generation_kwargs = {
+            "as_type": "generation",
+            "name": name,
+            "model": model,
+            "input": input_messages,
+            "output": output,
+        }
+        
+        if usage:
+            generation_kwargs["metadata"] = {"usage": usage}
+        
+        generation = self.client.start_observation(**generation_kwargs)
         generation.end()

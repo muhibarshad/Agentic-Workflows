@@ -45,18 +45,24 @@ class QueryPipeline:
         website_id: UUID,
         website_name: str | None = None,
     ) -> QueryResult:
+        logger.debug("QueryPipeline.run() called — checking for tracer...")
         tracer = get_tracer()
         tracker = get_error_tracker()
+        logger.debug(f"get_tracer() returned: {type(tracer).__name__ if tracer else None}")
 
         # Root trace start — ek user query = ek trace
         trace = None
         if tracer:
             try:
+                truncated_question = question[:80] + "..." if len(question) > 80 else question
+                logger.debug(f"Starting Langfuse trace for question: {truncated_question}")
                 trace = tracer.start_trace(
                     name="rag_query",
                     input={"question": question, "website_id": str(website_id)},
                 )
-            except Exception:
+                logger.debug("Trace started successfully")
+            except Exception as e:
+                logger.error(f"Failed to start Langfuse trace: {e}", exc_info=True)
                 # If tracing fails, continue without it
                 trace = None
 

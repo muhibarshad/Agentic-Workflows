@@ -22,3 +22,10 @@ venv/
 .venv/
 .ipynb_checkpoints/
 .DS_Store
+
+# Vision service
+vision-service/.env
+vision-service/__pycache__/
+vision-service/.venv/
+vision-service/*.egg-info/
+vision-service/*.egg-info

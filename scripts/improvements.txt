@@ -15,3 +15,7 @@ Yeh 3 cheezein isko REAL production-level project banati hain — bohot kam log 
 3. Decoupled Crawl ↔ Ingestion pipeline → chunk size change = sirf re-ingest, poora recrawl nahi 🧠
 ## 🎉 Final Verdict
 8.5/10 — Bohot solid foundation hai. Production mein deploy karne se pehle bas 3 quick wins kar lo + security mein refresh tokens add kar do → phir tumhara yeh project 9.5/10 level ka ho jayega! 💪🚀
+
+
+
+claude --resume 4c06e42a-cfb7-4238-8caf-62ca867d16a1

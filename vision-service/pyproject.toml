@@ -1,0 +1,76 @@
+[project]
+name = "vision-service"
+version = "0.1.0"
+description = "Production-ready Vision/VLM microservice (image describe / analyze / open-vocabulary detection) for the RAG Docs Platform."
+readme = "README.md"
+requires-python = ">=3.13"
+
+dependencies = [
+    # -----------------------------
+    # FastAPI
+    # -----------------------------
+    "fastapi>=0.116.0",
+    "uvicorn[standard]>=0.35.0",
+    "python-multipart>=0.0.9",  # multipart/form-data (file uploads)
+    # -----------------------------
+    # Configuration
+    # -----------------------------
+    "pydantic>=2.11.7",
+    "pydantic-settings>=2.10.1",
+    "python-dotenv>=1.1.1",
+    # -----------------------------
+    # Vision / VLM (default provider)
+    # -----------------------------
+    "openai>=2.0.0",
+    "pillow>=11.0.0",
+    # hf_space detect provider — calls NVIDIA LocateAnything on HF's A100.
+    # Lightweight client (no torch); lets us run the real model with no GPU.
+    "gradio-client>=1.0.0",
+    # -----------------------------
+    # Observability (optional at runtime — same pattern as main app)
+    # -----------------------------
+    "sentry-sdk[fastapi]>=2.0.0",
+]
+
+[project.optional-dependencies]
+# Local NVIDIA LocateAnything-3B detector — heavy, GPU-oriented deps.
+# Install only where a suitable NVIDIA GPU is available:
+#     uv sync --extra local
+# NOTE: torch ko apni CUDA version ke hisaab se install karna behtar hai
+# (see pytorch.org). Pin transformers to the model-card version.
+local = [
+    "torch>=2.4.0",
+    "transformers==4.57.1",
+    "torchvision>=0.19.0",
+    "opencv-python-headless>=4.11.0.86",
+    "numpy>=1.25.0",
+    "peft>=0.11.0",
+    "einops>=0.8.0",
+    "accelerate>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.1.0",
+    "httpx>=0.28.1",
+    "ruff>=0.12.3",
+    "mypy>=1.17.0",
+]
+
+[tool.ruff]
+line-length = 88
+
+[tool.black]
+target-version = ["py313"]
+line-length = 88
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

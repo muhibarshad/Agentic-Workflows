@@ -61,7 +61,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     500 response mein convert ho jayega, taake client ko raw Python
     traceback kabhi na dikhe.
     """
-    logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    # exc_info=exc — full traceback log karta hai (yeh FastAPI exception
+    # handler hai, literal `except` block nahi, isliye exception explicitly
+    # pass karte hain).
+    logger.error(f"Unhandled exception: {exc}", exc_info=exc)
 
     return JSONResponse(
         status_code=500,

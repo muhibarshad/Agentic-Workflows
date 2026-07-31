@@ -3,7 +3,8 @@
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 .PHONY: run worker db-up test lint format postman-sync check help observability-up observability-down \
-        migrate-generate migrate-upgrade migrate-downgrade migrate-history migrate-reset
+        migrate-generate migrate-upgrade migrate-downgrade migrate-history migrate-reset \
+        vision vision-test
 
 # Custom message for migration generate (override with: make migrate-generate MSG="add new field")
 MSG ?= auto_migration
@@ -19,6 +20,8 @@ help:
 	@echo "  make run                    - Full pipeline: format → lint → test → migrate-upgrade → postman sync → observability → server + worker"
 	@echo "  make server                 - Start Langfuse observability + migrate + FastAPI dev server (port 8000)"
 	@echo "  make worker                 - Start only the background ARQ worker"
+	@echo "  make vision                 - Start the Vision/VLM microservice (port 8001)"
+	@echo "  make vision-test            - Run the vision-service test suite (mocked)"
 	@echo "  make db-up                  - (No-op) Uses system Postgres/Redis, not docker"
 	@echo "  make observability-up       - Start only Langfuse observability stack (docker)"
 	@echo "  make observability-down     - Stop Langfuse observability stack"
@@ -132,6 +135,18 @@ server: observability-up migrate-upgrade
 
 worker:
 	.venv/bin/arq app.worker.tasks.WorkerSettings
+
+# ── Vision Service (standalone microservice, port 8001) ───────────────
+vision:
+	@echo "━━━ 👁️  Starting Vision Service ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "    API:    http://127.0.0.1:8001"
+	@echo "    Docs:   http://127.0.0.1:8001/docs"
+	@echo ""
+	cd vision-service && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
+
+vision-test:
+	@echo "━━━ 🧪 Vision Service tests (mocked — no network/GPU) ━━━━━━"
+	cd vision-service && uv run pytest -q
 
 # NOTE: System Postgres/Redis, not docker!
 db-up:

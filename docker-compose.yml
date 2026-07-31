@@ -217,6 +217,23 @@ services:
     volumes:
       - ./app:/app/app
 
+  # ── Vision Service (production docker only, profile: app) ───────
+  # Standalone Vision/VLM microservice on port 8001.
+  # DEV NOTE: In dev, run via "make vision".
+  # NOTE: This CPU image uses the OpenAI vision provider by default.
+  # The local NVIDIA LocateAnything-3B detector needs a GPU image +
+  # `--extra local` deps — not included in this Dockerfile.
+  vision-service:
+    build:
+      context: ./vision-service
+      dockerfile: Dockerfile
+    container_name: rag_vision
+    profiles: [app]
+    env_file:
+      - ./vision-service/.env
+    ports:
+      - "8001:8001"
+
   # ── Background Worker (production docker only, profile: app) ─────
   # DEV NOTE: In dev, run via "make worker"
   worker:

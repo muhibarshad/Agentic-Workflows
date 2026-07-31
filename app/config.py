@@ -56,6 +56,20 @@ class Settings(BaseSettings):
     llm_model: str = Field(..., alias="LLM_MODEL")
 
     # =====================================================
+    # Vision Service (standalone microservice — see /vision-service)
+    # In-app VisionClient inhe use karta hai. Abhi RAG isko call nahi karta
+    # (interface ready hai future image-ingestion / image-chat ke liye).
+    # =====================================================
+    vision_service_url: str = Field(
+        default="http://localhost:8001",
+        alias="VISION_SERVICE_URL",
+    )
+    vision_api_key: str | None = Field(
+        default=None,
+        alias="VISION_API_KEY",
+    )
+
+    # =====================================================
     # Embeddings
     # =====================================================
     embedding_model: str = Field(..., alias="EMBEDDING_MODEL")

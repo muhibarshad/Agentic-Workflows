@@ -56,25 +56,75 @@ class Settings(BaseSettings):
     )
 
     # =====================================================
-    # Local open-vocabulary detector (optional, heavy deps)
-    # Installed via the `local` extra: `uv sync --extra local`.
-    # Agar torch/transformers available na ho to loader gracefully
-    # None return karta hai (reranker.py jaisa fallback pattern).
+    # Local open-vocabulary detector — NVIDIA LocateAnything-3B
+    # (https://huggingface.co/nvidia/LocateAnything-3B)
+    #
+    # Yeh ek grounding VLM hai — transformers + trust_remote_code se load
+    # hota hai, BF16 precision pe, aur NVIDIA GPU ke liye optimized hai.
+    # Heavy deps `local` extra mein hain: `uv sync --extra local`.
+    # Agar torch/transformers/GPU available na ho to loader gracefully
+    # None return karta hai (main app ke reranker.py jaisa fallback pattern),
+    # aur service phir bhi chalti hai — detect ke liye "openai" provider
+    # use ho jata hai.
     # =====================================================
     local_detector_model: str = Field(
-        default="IDEA-Research/grounding-dino-tiny",
+        default="nvidia/LocateAnything-3B",
         alias="LOCAL_DETECTOR_MODEL",
     )
-    # "auto" → cuda agar available, warna mps (Apple), warna cpu
+    # "auto" → cuda agar available, warna cpu. LocateAnything realistically
+    # GPU (Ampere/Hopper/Lovelace/Blackwell) chahti hai — CPU pe load to
+    # ho jayegi lekin inference impractically slow hoga.
     local_detector_device: str = Field(
         default="auto",
         alias="LOCAL_DETECTOR_DEVICE",
+    )
+    # Generation mode: "fast" (MTP, fastest) | "slow" (autoregressive, most
+    # robust) | "hybrid" (default, balanced — model card recommendation).
+    local_detector_generation_mode: str = Field(
+        default="hybrid",
+        alias="LOCAL_DETECTOR_GENERATION_MODE",
+    )
+    # Grounding output aksar chhota hota hai; 2048 kaafi hai. Dense scenes
+    # (bohat saare objects) ke liye badha sakte ho.
+    local_detector_max_new_tokens: int = Field(
+        default=2048,
+        alias="LOCAL_DETECTOR_MAX_NEW_TOKENS",
     )
     # Model startup pe pre-load karna hai (slower boot, faster first request)
     # ya lazily first request pe (faster boot). Default: lazy.
     local_detector_warm_start: bool = Field(
         default=False,
         alias="LOCAL_DETECTOR_WARM_START",
+    )
+
+    # =====================================================
+    # Hugging Face Space detector — NVIDIA LocateAnything (hosted)
+    # Provider "hf_space": model NVIDIA ke apne HF Space par NVIDIA A100
+    # (ZeroGPU) par chalta hai — humari machine par koi GPU/heavy deps
+    # nahi chahiye, sirf `gradio_client` (core dep). Best quality + zero
+    # local compute. Fair-use quota lagti hai; token optional lekin
+    # recommended (higher quota + private access).
+    #
+    # Space endpoint (verified): api_name="/run_inference", jo detections
+    # list + raw "<ref>label</ref><box>..</box>" text dono deta hai.
+    # =====================================================
+    hf_space_id: str = Field(
+        default="nvidia/LocateAnything",
+        alias="HF_SPACE_ID",
+    )
+    hf_space_api_name: str = Field(
+        default="/run_inference",
+        alias="HF_SPACE_API_NAME",
+    )
+    # Optional HF token — quota + private spaces ke liye. None → anonymous.
+    hf_token: str | None = Field(
+        default=None,
+        alias="HF_TOKEN",
+    )
+    # Space ka model_mode arg: "fast" | "slow" | "hybrid".
+    hf_space_model_mode: str = Field(
+        default="hybrid",
+        alias="HF_SPACE_MODEL_MODE",
     )
 
     # =====================================================

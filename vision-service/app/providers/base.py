@@ -45,7 +45,7 @@ class VisionLanguageProvider(ABC):
     @abstractmethod
     async def describe(self, image: LoadedImage, prompt: str | None = None) -> str:
         """
-        Image ka free-form natural-language description generate karta hai.
+        Image ka fOpenAIree-form natural-language description generate karta hai.
         `prompt` optional steering hai (e.g. "focus on safety hazards").
         Yeh wahi method hai jo aage chal ke RAG image-ingestion use karega.
         """

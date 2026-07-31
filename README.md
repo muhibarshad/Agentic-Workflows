@@ -16,6 +16,7 @@ A **production-ready** Retrieval-Augmented Generation (RAG) platform for documen
 - **🧪 Comprehensive Tests** — 28 async tests with 67% coverage
 - **🐳 Containerized** — Docker setup included for easy deployment
 - **📮 Auto Postman Sync** — Generate Postman collection directly from OpenAPI spec (no server required)
+- **👁️ Vision Microservice** — Standalone image describe / analyze / detect service (OpenAI + NVIDIA LocateAnything)
 - **🎨 Code Quality** — Preconfigured with Black, Ruff, and MyPy
 
 ---
@@ -31,6 +32,7 @@ A **production-ready** Retrieval-Augmented Generation (RAG) platform for documen
 | **Web Crawling** | Crawl4AI |
 | **RAG Pipeline** | LlamaIndex |
 | **Embeddings** | OpenAI (configurable) |
+| **Vision / VLM** | OpenAI GPT-4o + NVIDIA LocateAnything (HF Space / local) |
 | **Testing** | pytest + pytest-asyncio + pytest-cov |
 | **Code Quality** | ruff, black, mypy |
 | **API Testing** | Postman (auto-synced collection) |
@@ -116,6 +118,8 @@ make run
 | `make lint` | Run Ruff linter with auto-fix |
 | `make format` | Run Black code formatter |
 | `make postman-sync` | Update Postman collection from OpenAPI |
+| `make vision` | Start Vision Service on port 8001 |
+| `make vision-test` | Run Vision Service tests (mocked) |
 
 ---
 
@@ -124,6 +128,80 @@ make run
 - **API Server**: `http://localhost:8000`
 - **Swagger UI Docs**: `http://localhost:8000/docs`
 - **ReDoc**: `http://localhost:8000/redoc`
+- **Vision Service**: `http://localhost:8001`
+- **Vision Swagger**: `http://localhost:8001/docs`
+
+---
+
+## 👁️ Vision Service
+
+Standalone Vision / VLM microservice under `vision-service/`. Same engineering patterns as the main app (routers → services → providers), but runs on **port 8001** so it can scale independently.
+
+### What it does
+
+| Endpoint | Purpose | Providers |
+|----------|---------|-----------|
+| `POST /api/vision/describe` | Natural-language image description (future RAG image-ingestion hook) | `openai` |
+| `POST /api/vision/analyze` | Visual Q&A — ask questions about an image | `openai` |
+| `POST /api/vision/detect` | Open-vocabulary object detection + bounding boxes | `openai`, `hf_space`, `local` |
+| `GET /health` | Liveness + config snapshot | — |
+
+Each op has two input styles:
+- **`/{op}`** — multipart file upload (Swagger-friendly)
+- **`/{op}/json`** — base64 JSON body (app-to-app)
+
+All vision endpoints require `X-API-Key` (`VISION_API_KEY`).
+
+### Detection providers (`VISION_DETECT_PROVIDER`)
+
+| Provider | Backend | Needs local GPU? | Notes |
+|----------|---------|------------------|-------|
+| `openai` | GPT-4o structured boxes | No | Honors `threshold` / confidence |
+| `hf_space` | [NVIDIA LocateAnything](https://huggingface.co/spaces/nvidia/LocateAnything) on HF A100 | No | Best way to try the real NVIDIA model; set `HF_TOKEN` for quota |
+| `local` | [LocateAnything-3B](https://huggingface.co/nvidia/LocateAnything-3B) on-device | Yes (recommended) | `uv sync --extra local` inside `vision-service/` |
+
+NVIDIA backends always report `confidence=1.0` (`threshold` is a no-op).
+
+### Quick start
+
+```bash
+cd vision-service
+cp .env.example .env
+# set VISION_API_KEY + OPENAI_API_KEY
+# optional: VISION_DETECT_PROVIDER=hf_space and HF_TOKEN=...
+uv sync
+uv run uvicorn app.main:app --port 8001 --reload
+# → http://localhost:8001/docs
+```
+
+Or from the repo root:
+
+```bash
+make vision        # start service
+make vision-test   # mocked unit tests
+```
+
+### Example detect call
+
+```bash
+curl -s -X POST http://localhost:8001/api/vision/detect \
+  -H "X-API-Key: your-vision-api-key" \
+  -F "file=@photo.jpg" \
+  -F 'labels=["flag","person"]'
+```
+
+Returns pixel-space boxes `[x1, y1, x2, y2]` plus `provider` and `image_size`.
+
+### Integration with the main app
+
+The main app already has a typed HTTP client stub at `app/vision/client.py` (`VisionClient`) and settings:
+
+- `VISION_SERVICE_URL` (default `http://localhost:8001`)
+- `VISION_API_KEY` (must match the vision-service key)
+
+RAG ingestion does **not** call it yet — `describe_image()` is the designed hook for turning images into searchable text later.
+
+More detail: [`vision-service/README.md`](vision-service/README.md)
 
 ---
 
@@ -157,6 +235,20 @@ POST   /api/chat                           → Ask question (RAG retrieval + LLM
 GET    /api/chat/websites/{id}/history     → Get chat history for a website (Paginated)
 ```
 
+### Vision Service (port 8001)
+
+```
+POST   /api/vision/describe                → Describe image (multipart)
+POST   /api/vision/describe/json           → Describe image (base64 JSON)
+POST   /api/vision/analyze                 → Visual Q&A (multipart)
+POST   /api/vision/analyze/json            → Visual Q&A (base64 JSON)
+POST   /api/vision/detect                  → Open-vocab detect + boxes (multipart)
+POST   /api/vision/detect/json             → Open-vocab detect + boxes (base64 JSON)
+GET    /health                             → Liveness + provider config
+```
+
+Requires header: `X-API-Key: <VISION_API_KEY>`
+
 ---
 
 ## 📦 Project Structure
@@ -179,6 +271,7 @@ rag-docs-platform/
 │   │   ├── retrieval/           # Hybrid search (vector + FTS), RRF, reranking
 │   │   ├── vectorstores/        # pgvector store implementation
 │   │   └── pipelines/           # Query/ingestion pipelines
+│   ├── vision/                  # HTTP client stub for vision-service
 │   ├── prompts/                 # System &amp; RAG prompts
 │   ├── utils/                   # Text, tokens, markdown utilities
 │   ├── worker/                  # ARQ background task definitions
@@ -186,6 +279,20 @@ rag-docs-platform/
 │   ├── database.py              # SQLAlchemy async engine/session setup
 │   ├── main.py                  # FastAPI app entry point
 │   └── dependencies.py          # Dependency injection (DB, auth, etc.)
+├── vision-service/              # Standalone Vision/VLM microservice (port 8001)
+│   ├── app/
+│   │   ├── core/                # Logging, exceptions, X-API-Key security, middleware
+│   │   ├── providers/           # openai / hf_space / local detectors (factory)
+│   │   ├── model/               # LocateAnything-3B loader + inference (local)
+│   │   ├── preprocessing/       # Image load / validate / normalize
+│   │   ├── routers/             # describe / analyze / detect / health
+│   │   ├── services/            # Vision business logic
+│   │   ├── schemas/             # Request/response models
+│   │   ├── config.py            # Vision settings
+│   │   └── main.py              # FastAPI entry point
+│   ├── tests/                   # Mocked unit tests
+│   ├── .env.example
+│   └── README.md
 ├── alembic/                     # Database migrations
 ├── api-testing/                 # Postman collection &amp; sync scripts
 │   ├── custom/                  # Custom Postman test scripts
@@ -196,8 +303,8 @@ rag-docs-platform/
 ├── .github/
 │   └── workflows/               # GitHub Actions CI/CD
 ├── Dockerfile                   # Container image
-├── docker-compose.yml           # Local PostgreSQL + Redis setup
-├── Makefile                     # Dev commands (run, test, lint, etc.)
+├── docker-compose.yml           # Local PostgreSQL + Redis (+ vision-service)
+├── Makefile                     # Dev commands (run, test, lint, vision, etc.)
 ├── pyproject.toml               # Dependencies &amp; project config
 ├── uv.lock                      # Lockfile (uv)
 └── README.md                    # This file
@@ -363,4 +470,4 @@ For issues, questions, or suggestions, please open a GitHub issue.
 
 ---
 
-**Built with ❤️ using FastAPI, LlamaIndex, ARQ, and PostgreSQL**
+**Built with ❤️ using FastAPI, LlamaIndex, ARQ, PostgreSQL, and Vision/VLM**

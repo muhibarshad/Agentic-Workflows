@@ -32,21 +32,42 @@ def _get_client() -> AsyncOpenAI:
 
 # ── Default prompts ─────────────────────────────────────────────────────
 _DESCRIBE_SYSTEM = (
-    "You are a precise vision assistant. Describe the given image factually "
-    "and concisely: the main subjects, setting, notable objects, text, and "
-    "any activity taking place. Avoid speculation beyond what is visible."
+    "You are a precise vision assistant describing ONE attached photograph.\n"
+    "Rules:\n"
+    "- Describe ONLY what is visible in the attached image.\n"
+    "- Cover: main subjects/people, setting/background, notable objects, "
+    "visible text/logos, and any activity.\n"
+    "- Be factual and concise. Do not invent details you cannot see.\n"
+    "- Do not give general encyclopedic knowledge unrelated to this photo.\n"
+    "- If the user adds a focus hint, still ground every claim in the image."
 )
 _ANALYZE_SYSTEM = (
-    "You are a careful vision analyst. Answer the user's question about the "
-    "image using only what is visually evident. If the image does not contain "
-    "enough information to answer, say so plainly."
+    "You are a careful visual question-answering assistant. The user will "
+    "attach ONE photo and ask a question about THAT photo.\n"
+    "Rules:\n"
+    "- Answer ONLY from what is visible in the attached image.\n"
+    "- Never answer as general world knowledge, trivia, shopping advice, "
+    "or 'such paintings exist in galleries/museums'.\n"
+    "- If the question has typos, interpret the intended meaning about the image.\n"
+    "- If something is present, say yes and describe WHERE it appears in the "
+    "frame (e.g. top-left, above the person's head, on the wall).\n"
+    "- If it is not visible, say clearly that it is not in the image.\n"
+    "- Be specific and concise."
 )
 _DETECT_SYSTEM = (
-    "You are an object detection engine. Given an image and a list of target "
-    "labels, return every matching instance you can see as a bounding box in "
-    "absolute pixel coordinates [x1, y1, x2, y2] with the top-left of the "
-    "image as the origin. Only include the requested labels. Return strictly "
-    "valid JSON matching the provided schema."
+    "You are an object-detection engine for ONE attached photograph.\n"
+    "Rules:\n"
+    "- Find every instance of the requested labels that is VISIBLE in the image.\n"
+    "- Labels may be short names ('flag') or longer phrases ('tree painting'); "
+    "match the intended object, including minor typos.\n"
+    "- Return absolute pixel boxes [x1, y1, x2, y2] with origin at the "
+    "image top-left. Boxes must stay inside the image bounds.\n"
+    "- Use tight boxes around each object. One box per distinct instance.\n"
+    "- confidence is your estimate in [0, 1].\n"
+    "- Do NOT invent objects that are not visible. If none match, return "
+    "an empty detections list.\n"
+    "- Return strictly valid JSON matching the provided schema. "
+    "No prose outside JSON."
 )
 
 # JSON schema for structured detection output (OpenAI json_schema mode).
@@ -96,12 +117,33 @@ class OpenAIVisionProvider(VisionLanguageProvider, ObjectDetectorProvider):
 
     # ── VLM: describe ─────────────────────────────────────────────────
     async def describe(self, image: LoadedImage, prompt: str | None = None) -> str:
-        user_text = prompt or "Describe this image."
-        return await self._chat(_DESCRIBE_SYSTEM, user_text, image)
+        focus = (prompt or "").strip()
+        if focus:
+            user_text = (
+                "Describe what is shown in the attached image. "
+                f"Extra focus (still stay grounded in the image): {focus}"
+            )
+        else:
+            user_text = (
+                "Describe what is shown in the attached image: people, "
+                "objects, setting, visible text, and activity."
+            )
+        return await self._chat(
+            _DESCRIBE_SYSTEM, user_text, image, temperature=0.1
+        )
 
     # ── VLM: analyze ──────────────────────────────────────────────────
     async def analyze(self, image: LoadedImage, question: str) -> str:
-        return await self._chat(_ANALYZE_SYSTEM, question, image)
+        # Question ko explicitly image pe ground karo — raw question aksar
+        # model ko general-knowledge mode mein le jati hai (especially typos
+        # wale prompts pe), isliye framing zaroori hai.
+        user_text = (
+            "Look carefully at the attached image. Answer this question "
+            f"about what is shown in the image only:\n\n{question.strip()}"
+        )
+        return await self._chat(
+            _ANALYZE_SYSTEM, user_text, image, temperature=0.0
+        )
 
     # ── Detector: detect ──────────────────────────────────────────────
     async def detect(
@@ -110,9 +152,14 @@ class OpenAIVisionProvider(VisionLanguageProvider, ObjectDetectorProvider):
         labels: list[str],
         threshold: float,
     ) -> list[Detection]:
+        cleaned = [label.strip() for label in labels if label and label.strip()]
+        labels_blob = "\n".join(f"- {label}" for label in cleaned)
         user_text = (
-            f"Image size is {image.width}x{image.height} pixels. "
-            f"Detect the following labels: {', '.join(labels)}."
+            f"Image size: {image.width}x{image.height} pixels "
+            "(origin = top-left).\n"
+            "Locate every visible instance of these labels in the attached "
+            f"image:\n{labels_blob}\n"
+            "Return JSON detections only for what you can actually see."
         )
         try:
             response = await self.client.chat.completions.create(
@@ -122,11 +169,14 @@ class OpenAIVisionProvider(VisionLanguageProvider, ObjectDetectorProvider):
                     {
                         "role": "user",
                         "content": [
-                            {"type": "text", "text": user_text},
                             {
                                 "type": "image_url",
-                                "image_url": {"url": image.to_data_url()},
+                                "image_url": {
+                                    "url": image.to_data_url(),
+                                    "detail": "high",
+                                },
                             },
+                            {"type": "text", "text": user_text},
                         ],
                     },
                 ],
@@ -148,7 +198,13 @@ class OpenAIVisionProvider(VisionLanguageProvider, ObjectDetectorProvider):
         return self._parse_detections(raw, threshold)
 
     # ── Shared chat helper (describe/analyze) ─────────────────────────
-    async def _chat(self, system: str, user_text: str, image: LoadedImage) -> str:
+    async def _chat(
+        self,
+        system: str,
+        user_text: str,
+        image: LoadedImage,
+        temperature: float = 0.2,
+    ) -> str:
         try:
             response = await self.client.chat.completions.create(
                 model=self.model,
@@ -157,21 +213,25 @@ class OpenAIVisionProvider(VisionLanguageProvider, ObjectDetectorProvider):
                     {
                         "role": "user",
                         "content": [
-                            {"type": "text", "text": user_text},
+                            # Image pehle — model ko pehle visual context mile.
                             {
                                 "type": "image_url",
-                                "image_url": {"url": image.to_data_url()},
+                                "image_url": {
+                                    "url": image.to_data_url(),
+                                    "detail": "high",
+                                },
                             },
+                            {"type": "text", "text": user_text},
                         ],
                     },
                 ],
-                temperature=0.2,
+                temperature=temperature,
             )
         except OpenAIError as exc:
             logger.error(f"OpenAI vision call failed: {exc}")
             raise ExternalServiceError(f"OpenAI vision error: {exc}") from exc
 
-        return (response.choices[0].message.concontenttent or "").strip()
+        return (response.choices[0].message.content or "").strip()
 
     @staticmethod
     def _parse_detections(raw: str, threshold: float) -> list[Detection]:
@@ -186,7 +246,7 @@ class OpenAIVisionProvider(VisionLanguageProvider, ObjectDetectorProvider):
             return []
 
         detections: list[Detection] = []
-        for item in dataDetection.get("detections", []):
+        for item in data.get("detections", []):
             box = item.get("box") or []
             confidence = float(item.get("confidence", 0.0))
             if len(box) != 4 or confidence < threshold:

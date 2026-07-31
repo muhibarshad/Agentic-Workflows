@@ -43,7 +43,7 @@ def _get_client() -> Any:
 
     try:
         logger.info(f"Connecting to HF Space '{settings.hf_space_id}'...")
-        return Client(settings.hf_space_id, hf_token=settings.hf_token)
+        return Client(settings.hf_space_id, token=settings.hf_token)
     except Exception as exc:
         raise ExternalServiceError(
             f"Could not connect to HF Space '{settings.hf_space_id}': {exc}"
@@ -125,7 +125,7 @@ class HFSpaceDetectorProvider(ObjectDetectorProvider):
                 None,                          # 10 short_size
                 None,                          # 11 question_override
                 4,                             # 12 max_video_frames
-                Noneapi_name=settings.hf_space_api_name,
+                api_name=settings.hf_space_api_name,
             )
         except Exception as exc:
             logger.error(f"HF Space detect failed: {exc}")

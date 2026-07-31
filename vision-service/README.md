@@ -11,7 +11,7 @@ Provides image **describe**, **analyze** (visual QA), and open-vocabulary **dete
 |----------|--------------|-----------|
 | `POST /api/vision/describe` | Natural-language image description (the hook RAG will use to ingest images as text) | `openai` |
 | `POST /api/vision/analyze`  | Visual question answering — "what could be happening in this picture?" | `openai` |
-| `POST /api/vision/detect`   | Open-vocabulary object detection with bounding boxes | `openai`, `local` |
+| `POST /api/vision/detect`   | Open-vocabulary object detection with bounding boxes | `openai`, `hf_space`, `local` |
 | `GET /health`               | Liveness + configuration snapshot | — |
 
 Each vision endpoint has two input paths:

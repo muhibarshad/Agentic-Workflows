@@ -11,7 +11,7 @@ from app.core.middleware import (
     app_exception_handler,
     unhandled_exception_handler,
 )
-from app.routers import analyze, describe, detect, health
+from app.routers import analyze, describe, detect, health, stream
 
 logger = get_logger(__name__)
 
@@ -91,3 +91,4 @@ app.include_router(health.router)
 app.include_router(describe.router)
 app.include_router(analyze.router)
 app.include_router(detect.router)
+app.include_router(stream.router)

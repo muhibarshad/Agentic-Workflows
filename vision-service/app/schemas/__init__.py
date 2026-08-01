@@ -6,14 +6,30 @@ from app.schemas.detect import (
     DetectResponse,
     ImageSize,
 )
+from app.schemas.stream import (
+    ConfigureMessage,
+    DetectionsMessage,
+    FrameMessage,
+    RequestFrameMessage,
+    SessionReadyMessage,
+    StopMessage,
+    StreamErrorMessage,
+)
 
 __all__ = [
     "AnalyzeRequest",
     "AnalyzeResponse",
+    "ConfigureMessage",
     "DescribeRequest",
     "DescribeResponse",
     "DetectRequest",
     "DetectResponse",
     "DetectionOut",
+    "DetectionsMessage",
+    "FrameMessage",
     "ImageSize",
+    "RequestFrameMessage",
+    "SessionReadyMessage",
+    "StopMessage",
+    "StreamErrorMessage",
 ]

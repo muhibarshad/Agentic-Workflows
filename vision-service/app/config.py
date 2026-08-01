@@ -136,6 +136,39 @@ class Settings(BaseSettings):
     )
 
     # =====================================================
+    # Live streaming detection (WebSocket /api/vision/stream)
+    #
+    # Camera frames ka detection PULL-BASED hai: server tab hi frame maangta
+    # hai jab woh free ho ("request_frame"), client turant current frame
+    # bhejta hai. Isliye koi queue nahi banti — chahe provider 5s le ya 15s,
+    # boxes kabhi stale-queue se nahi aate aur memory nahi barhti.
+    #
+    # Yeh settings us loop ke guardrails hain (ZeroGPU quota + CPU safety).
+    # =====================================================
+    # Ek waqt mein kitni concurrent live sessions allowed hain. HF Space ki
+    # fair-use quota shared hai, isliye default deliberately chhota hai.
+    stream_max_sessions: int = Field(default=2, alias="STREAM_MAX_SESSIONS")
+    # Do detections ke beech minimum gap — server-side floor. Client chahe
+    # kitni bhi tezi se frames de, hum provider ko is se tez hit nahi karte.
+    stream_min_interval_ms: int = Field(
+        default=500, alias="STREAM_MIN_INTERVAL_MS"
+    )
+    # Agar client itni der frame na bheje (tab background mein chala gaya,
+    # network mar gaya) to session close — warna slot block rehta hai.
+    stream_idle_timeout_s: float = Field(
+        default=60.0, alias="STREAM_IDLE_TIMEOUT_S"
+    )
+    # Browser WebSocket custom headers set nahi kar sakta, isliye X-API-Key
+    # ka raasta band hai. Frontend ka server-side route ek short-lived HMAC
+    # ticket mint karta hai (VISION_API_KEY se signed) — yeh uska TTL hai.
+    stream_ticket_ttl_s: int = Field(default=60, alias="STREAM_TICKET_TTL_S")
+    # Live frames ke liye alag (chhota) dimension cap — full-res webcam frame
+    # bhejne ka koi faida nahi, sirf upload + inference slow hota hai.
+    stream_max_frame_dimension: int = Field(
+        default=1280, alias="STREAM_MAX_FRAME_DIMENSION"
+    )
+
+    # =====================================================
     # Image input limits (safety caps — DoS/OOM se bachne ke liye)
     # =====================================================
     max_image_size_mb: float = Field(default=10.0, alias="MAX_IMAGE_SIZE_MB")

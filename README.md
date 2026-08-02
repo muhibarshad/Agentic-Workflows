@@ -1,185 +1,265 @@
-# 🤖 RAG Docs Platform — Intelligent Documentation Q&A
+# 🤖 RAG Docs Platform — Docs Q&A + Live Vision
 
-A **production-ready** Retrieval-Augmented Generation (RAG) platform for documentation Q&amp;A. Built with **FastAPI**, **LlamaIndex**, **Crawl4AI**, **PostgreSQL + pgvector**, and **ARQ background workers**.
+A **production-grade** multi-service AI platform:
+
+- **RAG API** — crawl documentation sites, ingest them, and answer questions over them (FastAPI + LlamaIndex + pgvector).
+- **Vision service** — a standalone VLM microservice for image **describe / analyze / detect**, plus **live camera object detection** over WebSocket.
+- **Frontend** — a Next.js 16 app with a real-time camera detection UI (canvas overlay, ~60fps render loop over a slow model).
+
+Three deployables, one repo, one set of engineering conventions.
+
+---
+
+## 🗺️ Architecture
+
+```
+┌──────────────────────────┐
+│  frontend/  (Next.js 16) │  :3001 (dev)
+│  ├─ /vision/live         │  webcam + canvas overlay
+│  └─ /api/vision/ticket   │  server route — holds VISION_API_KEY
+└───────┬──────────────┬───┘
+        │ HTTPS        │ WebSocket (?ticket=…)
+        │ (ticket)     │
+        ▼              ▼
+┌──────────────────────────┐        ┌──────────────────────────┐
+│  vision-service/         │ :8001  │  app/  (RAG API)         │ :8000
+│  describe / analyze      │        │  auth · documents · chat │
+│  detect  / WS stream     │◀───────│  app/vision/client.py    │
+│  providers:              │  (stub)│                          │
+│   openai │ hf_space      │        │  ARQ worker · Crawl4AI   │
+│          │ local (GPU)   │        │  LlamaIndex · pgvector   │
+└──────────────────────────┘        └────────┬─────────────────┘
+                                             │
+                              ┌──────────────┴──────────────┐
+                              ▼                             ▼
+                     PostgreSQL 16 + pgvector          Redis 7 (ARQ)
+                              │
+                              └── Langfuse (observability, :3000)
+```
+
+| Service | Path | Port | Run with |
+|---------|------|------|----------|
+| RAG API | `app/` | 8000 | `make server` / `make run` |
+| Background worker | `app/worker/` | — | `make worker` |
+| Vision service | `vision-service/` | 8001 | `make vision` |
+| Frontend | `frontend/` | 3001 (dev) | `cd frontend && pnpm dev -p 3001` |
+| Langfuse UI | docker | 3000 | `make observability-up` |
+
+> ⚠️ **Port 3000 clash:** Langfuse takes `:3000`. If you run the observability stack, start Next.js on another port (`pnpm dev -p 3001`) — otherwise `next dev` will fail to bind or silently move.
 
 ---
 
 ## 🎯 Features
 
-- **🕷️ Automated Web Crawling** — Register websites and auto-crawl documentation using Crawl4AI
-- **🔍 Hybrid Search** — Semantic (pgvector) + Keyword (FTS) search with Reciprocal Rank Fusion (RRF)
-- **💬 RAG Chat** — Context-aware Q&amp;A that retrieves relevant documentation chunks
-- **🔐 Authentication** — Secure signup/login with JWT tokens
-- **👥 Multi-User Isolation** — Each user manages their own websites and conversations
-- **⚡ Background Jobs** — ARQ-powered async task queue for crawling/ingestion
-- **📊 Content Deduplication** — Automatic handling of duplicate content across crawls
-- **🧪 Comprehensive Tests** — 28 async tests with 67% coverage
-- **🐳 Containerized** — Docker setup included for easy deployment
-- **📮 Auto Postman Sync** — Generate Postman collection directly from OpenAPI spec (no server required)
-- **👁️ Vision Microservice** — Standalone image describe / analyze / detect service (OpenAI + NVIDIA LocateAnything)
-- **🎨 Code Quality** — Preconfigured with Black, Ruff, and MyPy
+### RAG platform
+- **🕷️ Automated Web Crawling** — register websites and auto-crawl docs using Crawl4AI
+- **🔍 Hybrid Search** — semantic (pgvector) + keyword (FTS) with Reciprocal Rank Fusion
+- **💬 RAG Chat** — context-aware Q&A over retrieved documentation chunks
+- **🔐 Auth + Multi-User Isolation** — JWT signup/login, strict per-user ownership checks
+- **⚡ Background Jobs** — ARQ async task queue for crawl / ingest / full pipeline
+- **📊 Content Deduplication** — content-hash dedup across crawls
+- **🔬 Observability** — Langfuse tracing + Sentry error tracking
+
+### Vision service
+- **👁️ Describe / Analyze / Detect** — VLM endpoints with multipart *and* base64-JSON input styles
+- **🎯 Open-Vocabulary Detection** — free-text labels ("red car", "fire extinguisher"), no fixed class list
+- **🔌 Pluggable Providers** — `openai`, `hf_space` (NVIDIA LocateAnything on HF A100), `local` (LocateAnything-3B on GPU)
+- **🎥 Live Camera Detection** — pull-based WebSocket stream, HMAC ticket auth, session caps
+
+### Frontend
+- **📷 Real-Time Overlay** — 60fps canvas render loop decoupled from the ~0.2fps model loop
+- **🔒 Secret-Safe** — API key never leaves the server; browser gets a 60s signed ticket
+- **🎨 shadcn/ui + Tailwind v4** — dark mode, typed env, zod-validated WS protocol
+
+### Engineering
+- **🧪 Tests** — 28 RAG tests + 55 vision tests (fully mocked — no network, no GPU)
+- **🐳 Containerized** — docker-compose with `app` / `observability` profiles
+- **📮 Auto Postman Sync** — generate a Postman collection from the OpenAPI spec, no server needed
+- **🎨 Code Quality** — Black, Ruff, MyPy, ESLint, TypeScript strict
 
 ---
 
 ## 🛠️ Tech Stack
 
-| Component | Technology |
-|-----------|------------|
-| **API Framework** | FastAPI 0.116+ |
-| **Background Tasks** | ARQ (Async Redis Queue) |
-| **ORM** | SQLAlchemy 2.0+ (async) |
-| **Database** | PostgreSQL 15+ with pgvector |
-| **Web Crawling** | Crawl4AI |
-| **RAG Pipeline** | LlamaIndex |
-| **Embeddings** | OpenAI (configurable) |
-| **Vision / VLM** | OpenAI GPT-4o + NVIDIA LocateAnything (HF Space / local) |
-| **Testing** | pytest + pytest-asyncio + pytest-cov |
-| **Code Quality** | ruff, black, mypy |
-| **API Testing** | Postman (auto-synced collection) |
-| **Dependency Management** | uv |
+| Layer | Technology |
+|-------|------------|
+| **API framework** | FastAPI 0.116+ |
+| **Frontend** | Next.js 16 (App Router) · React 19 · TypeScript 5 |
+| **UI** | Tailwind CSS v4 · shadcn/ui · Base UI · lucide · sonner |
+| **Client state** | TanStack Query · Zustand · zod |
+| **Background tasks** | ARQ (async Redis queue) |
+| **ORM / DB** | SQLAlchemy 2.0 async · PostgreSQL 16 + pgvector |
+| **Web crawling** | Crawl4AI |
+| **RAG pipeline** | LlamaIndex |
+| **Embeddings** | OpenAI `text-embedding-3-small` (configurable) |
+| **Vision / VLM** | OpenAI GPT-4o · NVIDIA LocateAnything (HF Space / local 3B) |
+| **Live streaming** | FastAPI WebSockets + HMAC tickets |
+| **Observability** | Langfuse (tracing) · Sentry (errors) |
+| **Testing** | pytest · pytest-asyncio · pytest-cov |
+| **Tooling** | uv (Python) · pnpm (JS) · ruff · black · mypy · eslint |
 
 ---
 
 ## 📋 Prerequisites
 
-- **Python** 3.13+
-- **PostgreSQL** 15+ with pgvector extension
-- **Redis** 7+ (for ARQ background tasks)
-- **OpenAI API Key** (for embeddings + LLM)
-- **uv** package manager (or pip)
+- **Python** 3.13+ and **uv**
+- **Node** 20+ and **pnpm** (frontend only)
+- **PostgreSQL** 15+ with the `pgvector` extension
+- **Redis** 7+ (ARQ)
+- **OpenAI API key** (embeddings, LLM, vision)
+- **Docker** (optional — only for the Langfuse observability stack)
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Clone &amp; Setup
+### 1. Clone & install
 
 ```bash
 git clone <repo-url>
 cd rag-docs-platform
-
-# Create virtual environment (if not using uv)
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install dependencies
 uv sync
-# Or: pip install -e .
 ```
 
-### 2. Environment Setup
-
-Create `.env` file in project root (copy from `.env.example`):
+### 2. Configure
 
 ```bash
-# Database
-DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/rag_docs
-
-# Redis
-REDIS_URL=redis://localhost:6379/0
-
-# LLM / Embeddings
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4o-mini
-EMBEDDING_MODEL=text-embedding-3-small
-
-# JWT Secret
-SECRET_KEY=your-super-secret-key-change-in-production
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
+cp .env.example .env                              # RAG API
+cp vision-service/.env.example vision-service/.env # Vision service
+cp frontend/.env.example frontend/.env.local       # Frontend
 ```
 
-### 3. Database &amp; Services Setup
+Minimum you must fill in:
+
+| File | Key | Note |
+|------|-----|------|
+| `.env` | `DATABASE_URL`, `REDIS_URL`, `OPENAI_API_KEY`, `SECRET_KEY` | — |
+| `vision-service/.env` | `OPENAI_API_KEY`, `VISION_API_KEY` | `openssl rand -hex 32` |
+| `frontend/.env.local` | `VISION_API_KEY` | **must match** the vision-service value |
+
+### 3. Start infrastructure
 
 ```bash
-# Start PostgreSQL and Redis using Docker Compose
-make db-up
-
-# Apply database migrations
-alembic upgrade head
+sudo systemctl start postgresql redis-server   # this repo uses SYSTEM Postgres/Redis
+make db-up                                     # prints a reminder (no-op — not docker)
+make migrate-upgrade                           # apply Alembic migrations
 ```
 
-### 4. Run Application (Full Stack)
+### 4. Run the stack
+
+Each service in its own terminal:
 
 ```bash
-# Runs format → lint → test → postman-sync → server + worker in one command!
-make run
+make run       # ① format → lint → test → migrate → postman sync → API + worker  (:8000)
+make vision    # ② vision service                                                (:8001)
+cd frontend && pnpm install && pnpm dev -p 3001   # ③ frontend                    (:3001)
 ```
 
-### 5. Other Useful Make Commands
-
-| Command | Description |
-|---------|-------------|
-| `make help` | Show all available commands |
-| `make server` | Start only FastAPI dev server |
-| `make worker` | Start only ARQ background worker |
-| `make check` | Format + Lint + Test (no server) |
-| `make test` | Run pytest with coverage |
-| `make lint` | Run Ruff linter with auto-fix |
-| `make format` | Run Black code formatter |
-| `make postman-sync` | Update Postman collection from OpenAPI |
-| `make vision` | Start Vision Service on port 8001 |
-| `make vision-test` | Run Vision Service tests (mocked) |
+Then open **http://localhost:3001/vision/live** and point your camera at something.
 
 ---
 
-## 🌐 Access the Application
+## 🌐 Access points
 
-- **API Server**: `http://localhost:8000`
-- **Swagger UI Docs**: `http://localhost:8000/docs`
-- **ReDoc**: `http://localhost:8000/redoc`
-- **Vision Service**: `http://localhost:8001`
-- **Vision Swagger**: `http://localhost:8001/docs`
+| What | URL |
+|------|-----|
+| Frontend | `http://localhost:3001` |
+| Live detection | `http://localhost:3001/vision/live` |
+| RAG API | `http://localhost:8000` |
+| RAG Swagger / ReDoc | `http://localhost:8000/docs` · `/redoc` |
+| Vision service | `http://localhost:8001` |
+| Vision Swagger | `http://localhost:8001/docs` |
+| Langfuse | `http://localhost:3000` |
+
+---
+
+## 🎥 Live Camera Detection
+
+The headline feature: point your webcam at anything, type what to look for in plain English, and watch boxes track it.
+
+### The problem it solves
+
+The `hf_space` provider takes **~5 seconds per frame** (~0.2 FPS). A naive client that pushes frames on a `setInterval` builds a queue and ends up drawing boxes from 40 seconds ago. So the system runs **two loops at different speeds**:
+
+| Loop | Rate | Owner | Job |
+|------|------|-------|-----|
+| **Render** | ~60fps | browser (`requestAnimationFrame`) | draw video + last known boxes, never blocks |
+| **Detect** | provider-paced | server | re-anchor boxes to ground truth |
+
+Boxes are sent as **coordinates** and drawn client-side on a canvas overlay — the server never burns rectangles into pixels. Older boxes fade as they go stale, so the UI is honest about what it knows.
+
+### Pull-based protocol
+
+The server asks for a frame only when it is free; the client captures the *current* frame at that instant.
+
+```
+client                                    server
+  │  ── connect ?ticket=… ────────────▶     │
+  │  ◀──────────────── session_ready ──     │  provider, pacing, frame caps
+  │  ── configure {labels} ───────────▶     │
+  │  ◀──────────────── request_frame ──     │  "I'm free, send one"
+  │  ── frame {frame_id, jpeg b64} ───▶     │
+  │                                         │  detect() … ~5s
+  │  ◀───────────────── detections ────     │  boxes + latency_ms
+  │  ◀──────────────── request_frame ──     │  loop sustains itself
+```
+
+This **self-tunes**: a faster provider yields a higher rate, a slower one a lower rate — with no queue, no unbounded memory, no stale boxes. An in-flight guard (`StreamSession.busy`) drops frames that arrive mid-detection, so the invariant holds even against a misbehaving client.
+
+Message shapes live in `vision-service/app/schemas/stream.py` (source of truth), mirrored by zod schemas in `frontend/src/features/vision/lib/protocol.ts` — parsed at runtime, not just typed.
+
+### Auth: why tickets, not `X-API-Key`
+
+Browsers **cannot set custom headers on a WebSocket**, and `VISION_API_KEY` must never reach a client bundle. So:
+
+1. The frontend's **server-side** route `POST /api/vision/ticket` calls the vision service with `X-API-Key`.
+2. It gets back a short-lived **HMAC ticket** and hands only that to the browser.
+3. The browser connects to `ws://…/api/vision/stream?ticket=<ticket>` and the service verifies with `hmac.compare_digest`.
+
+The signing algorithm exists in exactly one place (`vision-service/app/core/security.py`) — the frontend never reimplements HMAC, so the two can't drift. TTL is 60s because the ticket travels in a URL and may land in access logs.
+
+### Guardrails
+
+`hf_space` runs on Hugging Face's shared ZeroGPU fair-use quota, and continuous streaming burns a free account fast (~720 calls/hour).
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `STREAM_MAX_SESSIONS` | 2 | Concurrent live sessions; excess closed with `4429` |
+| `STREAM_MIN_INTERVAL_MS` | 500 | Server-side rate floor |
+| `STREAM_IDLE_TIMEOUT_S` | 60 | Reclaims slots from vanished clients (`4408`) |
+| `STREAM_TICKET_TTL_S` | 60 | Ticket lifetime |
+| `STREAM_MAX_FRAME_DIMENSION` | 1280 | Rejects oversized frames — downscale client-side |
+
+**Close codes:** `4401` auth failed · `4429` at capacity · `4408` idle timeout.
+
+Frame-level failures (corrupt image, provider outage) come back as recoverable `{"type":"error"}` messages — one bad frame never kills the session. The client reconnects with backoff, up to 5 attempts.
 
 ---
 
 ## 👁️ Vision Service
 
-Standalone Vision / VLM microservice under `vision-service/`. Same engineering patterns as the main app (routers → services → providers), but runs on **port 8001** so it can scale independently.
-
-### What it does
+Standalone VLM microservice under `vision-service/`, on **port 8001** so it scales independently. Same conventions as the main app: `routers → services → providers`.
 
 | Endpoint | Purpose | Providers |
 |----------|---------|-----------|
-| `POST /api/vision/describe` | Natural-language image description (future RAG image-ingestion hook) | `openai` |
+| `POST /api/vision/describe` | Natural-language image description | `openai` |
 | `POST /api/vision/analyze` | Visual Q&A — ask questions about an image | `openai` |
-| `POST /api/vision/detect` | Open-vocabulary object detection + bounding boxes | `openai`, `hf_space`, `local` |
+| `POST /api/vision/detect` | Open-vocabulary detection + bounding boxes | `openai`, `hf_space`, `local` |
+| `POST /api/vision/stream/ticket` | Mint a live-session ticket (`X-API-Key`) | — |
+| `WS /api/vision/stream` | Live camera detection loop | same as detect |
 | `GET /health` | Liveness + config snapshot | — |
 
-Each op has two input styles:
-- **`/{op}`** — multipart file upload (Swagger-friendly)
-- **`/{op}/json`** — base64 JSON body (app-to-app)
-
-All vision endpoints require `X-API-Key` (`VISION_API_KEY`).
+Every op has two input styles: **`/{op}`** (multipart upload, Swagger-friendly) and **`/{op}/json`** (base64 body, app-to-app). All HTTP vision endpoints require `X-API-Key`.
 
 ### Detection providers (`VISION_DETECT_PROVIDER`)
 
-| Provider | Backend | Needs local GPU? | Notes |
-|----------|---------|------------------|-------|
-| `openai` | GPT-4o structured boxes | No | Honors `threshold` / confidence |
+| Provider | Backend | Local GPU? | Notes |
+|----------|---------|------------|-------|
+| `openai` | GPT-4o structured boxes | No | Honors `threshold` |
 | `hf_space` | [NVIDIA LocateAnything](https://huggingface.co/spaces/nvidia/LocateAnything) on HF A100 | No | Best way to try the real NVIDIA model; set `HF_TOKEN` for quota |
-| `local` | [LocateAnything-3B](https://huggingface.co/nvidia/LocateAnything-3B) on-device | Yes (recommended) | `uv sync --extra local` inside `vision-service/` |
+| `local` | [LocateAnything-3B](https://huggingface.co/nvidia/LocateAnything-3B) on-device | Yes | `uv sync --extra local` inside `vision-service/` |
 
-NVIDIA backends always report `confidence=1.0` (`threshold` is a no-op).
-
-### Quick start
-
-```bash
-cd vision-service
-cp .env.example .env
-# set VISION_API_KEY + OPENAI_API_KEY
-# optional: VISION_DETECT_PROVIDER=hf_space and HF_TOKEN=...
-uv sync
-uv run uvicorn app.main:app --port 8001 --reload
-# → http://localhost:8001/docs
-```
-
-Or from the repo root:
-
-```bash
-make vision        # start service
-make vision-test   # mocked unit tests
-```
+Both NVIDIA backends emit boxes but **no confidence scores** — `threshold` is a no-op there and every detection reports `confidence=1.0`. The active provider is reported in every response and at `/health`.
 
 ### Example detect call
 
@@ -192,62 +272,102 @@ curl -s -X POST http://localhost:8001/api/vision/detect \
 
 Returns pixel-space boxes `[x1, y1, x2, y2]` plus `provider` and `image_size`.
 
-### Integration with the main app
+### Integration with the RAG app
 
-The main app already has a typed HTTP client stub at `app/vision/client.py` (`VisionClient`) and settings:
+The main app ships a typed HTTP client stub at `app/vision/client.py` (`VisionClient`) with `VISION_SERVICE_URL` / `VISION_API_KEY` settings. RAG ingestion does **not** call it yet — `describe_image()` is the designed hook for turning images into searchable text later.
 
-- `VISION_SERVICE_URL` (default `http://localhost:8001`)
-- `VISION_API_KEY` (must match the vision-service key)
+More detail: [`vision-service/README.md`](vision-service/README.md) · [`vision-service/LEARNING_GUIDE.md`](vision-service/LEARNING_GUIDE.md)
 
-RAG ingestion does **not** call it yet — `describe_image()` is the designed hook for turning images into searchable text later.
+---
 
-More detail: [`vision-service/README.md`](vision-service/README.md)
+## 🖥️ Frontend
+
+Next.js 16 App Router app in `frontend/`.
+
+```bash
+cd frontend
+cp .env.example .env.local     # set VISION_API_KEY to match vision-service
+pnpm install
+pnpm dev -p 3001               # http://localhost:3001
+```
+
+| Script | Does |
+|--------|------|
+| `pnpm dev` | Dev server (add `-p 3001` to dodge Langfuse) |
+| `pnpm build` / `pnpm start` | Production build / serve |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm gen:api` | Regenerate REST types from the vision OpenAPI spec |
+
+### Env boundary
+
+| Var | Visibility | Purpose |
+|-----|-----------|---------|
+| `VISION_SERVICE_URL` | server only | Internal base URL for the ticket route |
+| `VISION_API_KEY` | server only | Shared secret — **no `NEXT_PUBLIC_` prefix, by design** |
+| `NEXT_PUBLIC_VISION_WS_URL` | client | WebSocket origin the browser dials |
+
+`src/lib/env.ts` parses these with zod and **fails fast at boot**, with separate server/client schemas; `serverEnv()` throws outright if called from the browser, so one stray import can't leak the key.
+
+### Structure
+
+```
+frontend/src/
+├── app/
+│   ├── (dashboard)/vision/live/page.tsx   # server component shell
+│   └── api/vision/ticket/route.ts         # BFF — mints WS tickets
+├── components/ui/                         # shadcn primitives
+└── features/vision/
+    ├── components/                        # live-detection, camera-feed, HUD, prompt
+    ├── hooks/                             # use-camera, use-detection-socket
+    ├── lib/                               # protocol (zod) · capture · draw
+    └── CONCEPTS.md                        # deep dive on the whole feature
+```
+
+Deep dive: [`frontend/src/features/vision/CONCEPTS.md`](frontend/src/features/vision/CONCEPTS.md) · file-by-file walkthrough: [`LIVE_DETECTION_FILE_BY_FILE.md`](LIVE_DETECTION_FILE_BY_FILE.md)
 
 ---
 
 ## 📚 API Endpoints
 
-### Authentication
+### RAG API (port 8000)
 
 ```
-POST   /api/auth/signup          → Register user (returns token)
-POST   /api/auth/login           → Login (returns token + user data)
-GET    /api/auth/me              → Get current user profile
+POST   /api/auth/signup                      → Register user (returns token)
+POST   /api/auth/login                       → Login (returns token + user)
+GET    /api/auth/me                          → Current user profile
+
+POST   /api/documents/websites               → Register a website
+GET    /api/documents/websites               → List user's websites
+GET    /api/documents/websites/{id}          → Website details
+GET    /api/documents/websites/{id}/pages    → List pages (paginated)
+POST   /api/documents/websites/{id}/crawl    → Queue crawl job
+POST   /api/documents/websites/{id}/ingest   → Queue ingestion job
+POST   /api/documents/websites/{id}/pipeline → Queue crawl + ingest
+GET    /api/documents/jobs/{job_id}          → Job status
+
+POST   /api/chat                             → Ask a question (RAG + LLM)
+GET    /api/chat/websites/{id}/history       → Chat history (paginated)
 ```
 
-### Websites &amp; Pages
+### Vision service (port 8001) — requires `X-API-Key`
 
 ```
-POST   /api/documents/websites             → Register a new website
-GET    /api/documents/websites             → List user's registered websites
-GET    /api/documents/websites/{id}        → Get website details
-GET    /api/documents/websites/{id}/pages  → List pages for a website (Paginated)
-POST   /api/documents/websites/{id}/crawl  → Queue background crawl job
-POST   /api/documents/websites/{id}/ingest → Queue background ingestion job
-POST   /api/documents/websites/{id}/pipeline → Queue background crawl + ingest job
-GET    /api/documents/jobs/{job_id}        → Check background job status
+POST   /api/vision/describe        /describe/json   → Image description
+POST   /api/vision/analyze         /analyze/json    → Visual Q&A
+POST   /api/vision/detect          /detect/json     → Open-vocab detect + boxes
+POST   /api/vision/stream/ticket                    → Mint live-session ticket
+WS     /api/vision/stream?ticket=…                  → Live detection loop
+GET    /health                                      → Liveness + provider config
 ```
 
-### Chat
+### Frontend routes (port 3001)
 
 ```
-POST   /api/chat                           → Ask question (RAG retrieval + LLM response)
-GET    /api/chat/websites/{id}/history     → Get chat history for a website (Paginated)
+GET    /                        → Landing
+GET    /vision/live             → Live camera detection
+POST   /api/vision/ticket       → Server-side ticket proxy (no auth from browser)
 ```
-
-### Vision Service (port 8001)
-
-```
-POST   /api/vision/describe                → Describe image (multipart)
-POST   /api/vision/describe/json           → Describe image (base64 JSON)
-POST   /api/vision/analyze                 → Visual Q&A (multipart)
-POST   /api/vision/analyze/json            → Visual Q&A (base64 JSON)
-POST   /api/vision/detect                  → Open-vocab detect + boxes (multipart)
-POST   /api/vision/detect/json             → Open-vocab detect + boxes (base64 JSON)
-GET    /health                             → Liveness + provider config
-```
-
-Requires header: `X-API-Key: <VISION_API_KEY>`
 
 ---
 
@@ -255,219 +375,169 @@ Requires header: `X-API-Key: <VISION_API_KEY>`
 
 ```
 rag-docs-platform/
-├── app/
-│   ├── core/                    # Security, logging, exceptions, middleware, rate limiting
-│   ├── models/                  # SQLAlchemy ORM models (User, Website, Page, Chunk, Chat)
-│   ├── schemas/                 # Pydantic request/response schemas
-│   ├── repositories/            # Database access layer (repository pattern)
-│   ├── services/                # Business logic layer
-│   ├── routers/                 # API endpoint handlers
-│   ├── crawler/                 # Web crawling (Crawl4AI integration)
-│   ├── llm/                     # LLM client (OpenAI integration, providers)
-│   ├── loaders/                 # Website loader
-│   ├── rag/                     # RAG pipeline
-│   │   ├── embedding/           # Query/text embeddings
-│   │   ├── ingestion/           # Chunking, cleaning, metadata extraction
-│   │   ├── retrieval/           # Hybrid search (vector + FTS), RRF, reranking
-│   │   ├── vectorstores/        # pgvector store implementation
-│   │   └── pipelines/           # Query/ingestion pipelines
-│   ├── vision/                  # HTTP client stub for vision-service
-│   ├── prompts/                 # System &amp; RAG prompts
-│   ├── utils/                   # Text, tokens, markdown utilities
-│   ├── worker/                  # ARQ background task definitions
-│   ├── config.py                # App configuration (Pydantic settings)
-│   ├── database.py              # SQLAlchemy async engine/session setup
-│   ├── main.py                  # FastAPI app entry point
-│   └── dependencies.py          # Dependency injection (DB, auth, etc.)
-├── vision-service/              # Standalone Vision/VLM microservice (port 8001)
+├── app/                          # RAG API (FastAPI, :8000)
+│   ├── core/                     # Security, logging, exceptions, middleware, rate limiting
+│   ├── models/                   # SQLAlchemy ORM (User, Website, Page, Chunk, Chat)
+│   ├── schemas/                  # Pydantic request/response models
+│   ├── repositories/             # Data access layer
+│   ├── services/                 # Business logic
+│   ├── routers/                  # auth · documents · chat
+│   ├── crawler/                  # Crawl4AI integration
+│   ├── llm/                      # LLM client + providers
+│   ├── loaders/                  # Website loader
+│   ├── rag/
+│   │   ├── embedding/            # Query/text embeddings
+│   │   ├── ingestion/            # Chunking, cleaning, metadata
+│   │   ├── retrieval/            # Hybrid search, RRF, reranking
+│   │   ├── vectorstores/         # pgvector store
+│   │   └── pipelines/            # Query / ingestion pipelines
+│   ├── observability/            # Langfuse tracer + Sentry error tracker
+│   ├── vision/                   # Typed HTTP client stub for vision-service
+│   ├── prompts/ utils/ worker/   # Prompts · helpers · ARQ tasks
+│   └── config.py database.py main.py dependencies.py
+│
+├── vision-service/               # Vision/VLM microservice (:8001)
 │   ├── app/
-│   │   ├── core/                # Logging, exceptions, X-API-Key security, middleware
-│   │   ├── providers/           # openai / hf_space / local detectors (factory)
-│   │   ├── model/               # LocateAnything-3B loader + inference (local)
-│   │   ├── preprocessing/       # Image load / validate / normalize
-│   │   ├── routers/             # describe / analyze / detect / health
-│   │   ├── services/            # Vision business logic
-│   │   ├── schemas/             # Request/response models
-│   │   ├── config.py            # Vision settings
-│   │   └── main.py              # FastAPI entry point
-│   ├── tests/                   # Mocked unit tests
-│   ├── .env.example
-│   └── README.md
-├── alembic/                     # Database migrations
-├── api-testing/                 # Postman collection &amp; sync scripts
-│   ├── custom/                  # Custom Postman test scripts
-│   ├── config.yaml              # Postman sync configuration
-│   └── sync_postman.py          # Generate Postman from OpenAPI
-├── tests/                       # Test suite (28 async tests)
-├── scripts/                     # Helper scripts &amp; prompts
-├── .github/
-│   └── workflows/               # GitHub Actions CI/CD
-├── Dockerfile                   # Container image
-├── docker-compose.yml           # Local PostgreSQL + Redis (+ vision-service)
-├── Makefile                     # Dev commands (run, test, lint, vision, etc.)
-├── pyproject.toml               # Dependencies &amp; project config
-├── uv.lock                      # Lockfile (uv)
-└── README.md                    # This file
+│   │   ├── core/                 # Logging, exceptions, X-API-Key + HMAC tickets
+│   │   ├── providers/            # openai · hf_space · local (factory)
+│   │   ├── model/                # LocateAnything-3B loader + inference
+│   │   ├── preprocessing/        # Image load / validate / normalize
+│   │   ├── streaming/            # StreamSession — pacing, in-flight guard, capacity
+│   │   ├── routers/              # describe · analyze · detect · stream · health
+│   │   ├── schemas/              # Includes stream.py — WS protocol source of truth
+│   │   └── config.py main.py
+│   ├── tests/                    # 55 mocked tests (incl. 25 stream tests)
+│   ├── Dockerfile  README.md  LEARNING_GUIDE.md
+│
+├── frontend/                     # Next.js 16 app (:3001 dev)
+│   └── src/                      # app/ · components/ · features/vision/ · lib/
+│
+├── alembic/                      # Database migrations
+├── api-testing/                  # Postman collection + OpenAPI sync
+├── tests/                        # RAG test suite (28 async tests)
+├── scripts/                      # Helper scripts & prompts
+├── .github/workflows/            # CI
+├── docker-compose.yml            # Profiles: app · observability
+├── Makefile                      # run · server · worker · vision · migrate · …
+├── LIVE_DETECTION_FILE_BY_FILE.md
+└── pyproject.toml  uv.lock  README.md
 ```
+
+---
+
+## 🧰 Make Commands
+
+| Command | Description |
+|---------|-------------|
+| `make help` | List all commands |
+| `make run` | Full pipeline: format → lint → test → migrate → postman sync → Langfuse → API + worker |
+| `make server` | Langfuse + migrate + FastAPI dev server (:8000) |
+| `make worker` | ARQ background worker only |
+| `make vision` | Vision service (:8001) |
+| `make vision-test` | Vision test suite (mocked — no network/GPU) |
+| `make check` | format + lint + test, no server |
+| `make test` | pytest with coverage |
+| `make lint` / `make format` | Ruff (autofix) / Black |
+| `make postman-sync` | OpenAPI → Postman collection |
+| `make db-up` | Reminder for system Postgres/Redis (not docker) |
+| `make observability-up` / `-down` | Langfuse stack (docker) |
+| `make migrate-generate` | Autogenerate a migration — **auto-deletes it if empty** |
+| `make migrate-upgrade` / `-downgrade` | Apply / roll back one step |
+| `make migrate-history` / `migrate-reset` | History / ⚠️ roll back everything |
+
+`make migrate-generate MSG="add users table"` sets a custom message.
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-# Run all tests with coverage
-make test
-
-# Run specific test file
-pytest tests/test_auth.py -v
-
-# Run with watch mode
-ptw tests/
+make test          # RAG API — pytest with coverage
+make vision-test   # Vision service — fully mocked
+cd frontend && pnpm typecheck && pnpm lint
 ```
 
-**Current Coverage:** 67% (28/28 tests passing)
+| Suite | Tests | Covers |
+|-------|-------|--------|
+| `tests/test_auth.py` | 6 | Signup, login, token validation |
+| `tests/test_chat.py` | 6 | RAG chat pipeline, prompt building |
+| `tests/test_crawler.py` | 5 | Website crawling, page parsing |
+| `tests/test_ingestion.py` | 11 | Text cleaning, chunking, reranking |
+| `vision-service/tests/test_stream.py` | 25 | Ticket auth, pacing, capacity, close codes |
+| `vision-service/tests/test_providers.py` | 9 | Provider factory + each backend |
+| `vision-service/tests/test_preprocessing.py` | 7 | Image load / validate / normalize |
+| `vision-service/tests/test_describe.py` | 6 | Describe endpoint (both input styles) |
+| `vision-service/tests/test_detect.py` | 4 | Detect endpoint + box shape |
+| `vision-service/tests/test_analyze.py` | 3 | Visual Q&A |
+| `vision-service/tests/test_health.py` | 1 | Health/config snapshot |
 
-### Test Files
-
-- `test_auth.py` — Signup, login, token validation (6 tests)
-- `test_chat.py` — RAG chat pipeline, prompt building (6 tests)
-- `test_crawler.py` — Website crawling, page parsing (5 tests)
-- `test_ingestion.py` — Text cleaning, chunking, reranking (11 tests)
+Vision tests are fully mocked — no network calls, no model downloads, no GPU.
 
 ---
 
-## 🔧 Configuration
-
-### Database Connection
-
-Uses SQLAlchemy async sessions with PostgreSQL + pgvector.
-
-### Background Jobs
-
-ARQ (Async Redis Queue) for long-running tasks like crawling and ingestion.
-
-### LLM Configuration
-
-Supports multiple LLM providers via `app/llm/providers.py` (currently OpenAI).
-
-### Embedding Model
-
-Vector embeddings via OpenAI (configurable in `app/rag/embedding/embedder.py`).
-
----
-
-## 🐳 Docker Deployment
-
-### Local Development
+## 🐳 Docker
 
 ```bash
-# Start PostgreSQL and Redis
-make db-up
-
-# Run full stack
-make run
+make observability-up            # Langfuse only (profile: observability)
+docker compose --profile app up  # api + worker + vision-service + db + redis
 ```
 
-### Production Build
-
-```bash
-# Build Docker image
-docker build -t rag-docs-platform .
-
-# Run container with env file
-docker run -p 8000:8000 --env-file .env rag-docs-platform
-```
+The `app` profile is for production-style runs; in dev use `make run` / `make vision` against system Postgres and Redis. The bundled vision image is **CPU-only** (OpenAI provider) — the local NVIDIA detector needs a GPU image plus `--extra local` deps.
 
 ---
 
 ## 📝 Database Schema
 
-### Users Table
-- `id` (UUID) — Primary key
-- `email` (String) — Unique email
-- `password_hash` (String) — Hashed password
-- `full_name` (String) — User's name
-- `is_active` (Boolean) — Account status
-- `created_at` (Timestamp) — Registration time
+**users** — `id` (UUID PK) · `email` (unique) · `password_hash` · `full_name` · `is_active` · `created_at`
 
-### Websites Table
-- `id` (UUID) — Primary key
-- `user_id` (FK) — Website owner
-- `name` (String) — Website name
-- `base_url` (String) — Root URL
-- `total_pages` (Integer) — Page count
-- `created_at` (Timestamp)
+**websites** — `id` (UUID PK) · `user_id` (FK) · `name` · `base_url` · `total_pages` · `created_at`
 
-### Pages Table
-- `id` (UUID) — Primary key
-- `website_id` (FK) — Parent website
-- `url` (String) — Page URL
-- `title` (String) — Page title
-- `markdown` (Text) — Page content
-- `content_hash` (String) — Deduplication hash
-- `created_at` (Timestamp)
+**pages** — `id` (UUID PK) · `website_id` (FK) · `url` · `title` · `markdown` · `content_hash` (dedup) · `created_at`
 
-### Chunks Table
-- `id` (UUID) — Primary key
-- `page_id` (FK) — Source page
-- `content` (Text) — Chunk text
-- `embedding` (pgvector) — Vector embedding (1536 dims)
-- `metadata` (JSON) — Chunk metadata
-- `created_at` (Timestamp)
+**chunks** — `id` (UUID PK) · `page_id` (FK) · `content` · `embedding` (pgvector, 1536d) · `metadata` (JSON) · `created_at`
 
-### Chat Table
-- `id` (UUID) — Primary key
-- `user_id` (FK) — Chat owner
-- `website_id` (FK) — Associated website
-- `question` (Text) — User question
-- `answer` (Text) — LLM answer
-- `retrieved_context` (JSON) — Retrieved chunks
-- `created_at` (Timestamp)
+**chats** — `id` (UUID PK) · `user_id` (FK) · `website_id` (FK) · `question` · `answer` · `retrieved_context` (JSON) · `created_at`
 
 ---
 
 ## 🔐 Security
 
-- **JWT Authentication** — Secure token-based auth using python-jose
-- **Password Hashing** — Argon2 algorithm with pwdlib
-- **User Isolation** — Strict ownership checks on all data
-- **CORS Configured** — Customizable via settings
-- **Rate Limiting** — In-memory sliding-window IP rate limiter
-- **Input Validation** — Pydantic models for all requests
+- **JWT authentication** — token-based auth via python-jose
+- **Argon2 password hashing** — pwdlib
+- **User isolation** — ownership checks on every data path
+- **Service-to-service auth** — `X-API-Key` shared secret for the vision service
+- **WebSocket tickets** — short-lived HMAC tickets verified with `compare_digest`; the API key never enters a browser bundle
+- **Fail-fast env validation** — zod on the frontend, pydantic-settings on both backends
+- **Rate limiting** — in-memory sliding-window IP limiter (API) + session caps and frame-size limits (stream)
+- **CORS + input validation** — configurable origins, Pydantic models on every request
 
 ---
 
-## 📊 Performance Considerations
+## 📊 Performance Notes
 
-- **Hybrid Search** — Combines semantic similarity (pgvector) and full-text search
-- **Reciprocal Rank Fusion** — Smart merging of search results
-- **Concurrent Embedding** — Async concurrent embedding generation during ingestion
-- **Asynchronous Background Tasks** — ARQ workers handle long-running jobs
-- **Pagination** — All list endpoints support `limit` and `offset`
+- **Hybrid search** — semantic (pgvector) + full-text, merged with Reciprocal Rank Fusion
+- **Concurrent embedding** — async batched embedding during ingestion
+- **Async background jobs** — ARQ workers keep long crawls off the request path
+- **Pagination** — `limit` / `offset` on every list endpoint
+- **Decoupled render/detect loops** — UI stays at 60fps regardless of model latency
+- **Pull-based streaming** — backpressure by construction; no queue can form
+- **Client-side frame downscaling** — capped at `STREAM_MAX_FRAME_DIMENSION` before upload
 
 ---
 
 ## 🤝 Contributing
 
-1. Fork the repo
-2. Create feature branch: `git checkout -b feature/your-feature`
-3. Make changes and run checks: `make check`
-4. Commit: `git commit -m "feat: your feature"`
-5. Push: `git push origin feature/your-feature`
-6. Open a Pull Request
+1. Fork and branch: `git checkout -b feature/your-feature`
+2. Run checks: `make check` (and `make vision-test`, `pnpm lint` if touching those)
+3. Commit: `git commit -m "feat: your feature"`
+4. Push and open a PR
 
 ---
 
 ## 📄 License
 
-MIT License — See LICENSE file for details.
+MIT — see LICENSE.
 
 ---
 
-## 💬 Support
-
-For issues, questions, or suggestions, please open a GitHub issue.
-
----
-
-**Built with ❤️ using FastAPI, LlamaIndex, ARQ, PostgreSQL, and Vision/VLM**
+**Built with FastAPI, LlamaIndex, ARQ, PostgreSQL + pgvector, NVIDIA LocateAnything, and Next.js 16.**

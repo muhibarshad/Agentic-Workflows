@@ -124,6 +124,10 @@ services:
     ports:
       - "3000:3000"
     environment:
+      # Next.js binds to $HOSTNAME; Docker sets it to the container id, so the
+      # server listens only on the bridge IP and host :3000 hangs. Force all
+      # interfaces so published port 3000:3000 works.
+      HOSTNAME: "0.0.0.0"
       DATABASE_URL: postgresql://langfuse:langfuse@langfuse-db:5432/langfuse
       NEXTAUTH_SECRET: change-this-to-any-random-string
       SALT: change-this-to-any-random-string

@@ -4,7 +4,7 @@
 
 .PHONY: run worker db-up test lint format postman-sync check help observability-up observability-down \
         migrate-generate migrate-upgrade migrate-downgrade migrate-history migrate-reset \
-        vision vision-test
+        vision vision-test dev-up dev-down
 
 # Custom message for migration generate (override with: make migrate-generate MSG="add new field")
 MSG ?= auto_migration
@@ -22,6 +22,8 @@ help:
 	@echo "  make worker                 - Start only the background ARQ worker"
 	@echo "  make vision                 - Start the Vision/VLM microservice (port 8001)"
 	@echo "  make vision-test            - Run the vision-service test suite (mocked)"
+	@echo "  make dev-up                 - Start ALL local services (Langfuse+worker+API+vision+frontend)"
+	@echo "  make dev-down               - Stop everything started by make dev-up"
 	@echo "  make db-up                  - (No-op) Uses system Postgres/Redis, not docker"
 	@echo "  make observability-up       - Start only Langfuse observability stack (docker)"
 	@echo "  make observability-down     - Stop Langfuse observability stack"
@@ -147,6 +149,16 @@ vision:
 vision-test:
 	@echo "━━━ 🧪 Vision Service tests (mocked — no network/GPU) ━━━━━━"
 	cd vision-service && uv run pytest -q
+
+# ── Full local stack (realtime testing) ───────────────────────────────
+# Worker is ARQ/Redis — it does NOT bind :8001, so no conflict with vision.
+dev-up:
+	@chmod +x scripts/dev-up.sh scripts/dev-down.sh
+	./scripts/dev-up.sh
+
+dev-down:
+	@chmod +x scripts/dev-down.sh
+	./scripts/dev-down.sh
 
 # NOTE: System Postgres/Redis, not docker!
 db-up:

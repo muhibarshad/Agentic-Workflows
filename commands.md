@@ -132,8 +132,11 @@ uvicorn app.main:app --reload
 ## Specify Port
 
 ```bash
-uvicorn app.main:app --reload --port 8001
+uvicorn app.main:app --reload --port 8000
 ```
+
+> Vision service alag process hai (`:8001`). ARQ worker HTTP port use nahi karta —
+> Redis queue consumer hai, isliye vision `:8001` se conflict nahi hota.
 
 ## Specify Host
 
@@ -614,11 +617,18 @@ uv run pytest tests/test_auth.py -v
 uv add --dev pytest-cov
 uv run pytest tests/ --cov=app --cov-report=term-missing
 
-# Terminal 1 — FastAPI
-uv run uvicorn app.main:app --reload
+# Terminal 1 — FastAPI (RAG API)
+uv run uvicorn app.main:app --reload --port 8000
 
-# Terminal 2 — ARQ worker
+# Terminal 2 — ARQ worker (NO HTTP port — Redis only; safe with vision :8001)
 uv run arq app.worker.tasks.WorkerSettings
+
+# Terminal 3 — Vision
+cd vision-service && uv run uvicorn app.main:app --reload --port 8001
+
+# OR everything at once:
+make dev-up      # Langfuse + worker + API + vision + frontend
+make dev-down    # stop all
 
 # Sirf infrastructure (development daily use)
 docker compose up

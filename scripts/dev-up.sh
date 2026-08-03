@@ -50,11 +50,17 @@ wait_http() {
   local url="$1"
   local name="$2"
   local tries="${3:-60}"
-  local i
+  local i code
   for ((i = 1; i <= tries; i++)); do
-    if curl -sf "$url" >/dev/null 2>&1; then
-      ok "$name is up ($url)"
+    # --max-time is critical: without it curl can hang forever on a
+    # half-open docker publish (looks like the script is "stuck").
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 3 "$url" 2>/dev/null || true)"
+    if [[ "$code" =~ ^[23][0-9][0-9]$ ]]; then
+      ok "$name is up ($url) [$code]"
       return 0
+    fi
+    if (( i % 5 == 0 )); then
+      info "Waiting for $name... (${i}/${tries}, last_http=${code:-timeout})"
     fi
     sleep 1
   done
@@ -110,7 +116,8 @@ fi
 # ── 1. Langfuse first (so traces work as soon as APIs boot) ────────────
 info "1/5 Langfuse observability stack"
 docker compose --profile observability up -d
-wait_http "http://localhost:$LANGFUSE_PORT" "Langfuse" 90
+# Prefer the public health endpoint (root UI may redirect / auth).
+wait_http "http://127.0.0.1:$LANGFUSE_PORT/api/public/health" "Langfuse" 90
 
 # ── 2. Migrations (safe; needed for API/worker) ───────────────────────
 info "2/5 Alembic migrate"

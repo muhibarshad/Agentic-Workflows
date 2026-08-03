@@ -4,8 +4,7 @@ from abc import ABC, abstractmethod
 class BaseErrorTracker(ABC):
     """
     Abstract interface for error tracking.
-    Rest of the app depends on this contract, not on Sentry directly.
-    Swap Sentry → Datadog: just change the provider, nothing else.
+    Rest of each service depends on this contract, not on Sentry directly.
     """
 
     @abstractmethod

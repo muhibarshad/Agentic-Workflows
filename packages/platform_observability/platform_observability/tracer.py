@@ -6,8 +6,8 @@ from uuid import UUID
 class BaseTracer(ABC):
     """
     Abstract interface for AI pipeline tracing.
-    Tracks latency, token usage, and step-by-step RAG pipeline flow.
-    Rest of the app depends on this, not Langfuse directly.
+    Tracks latency, token usage, and step-by-step pipeline flow.
+    Rest of each service depends on this, not Langfuse directly.
     """
 
     @abstractmethod
@@ -18,26 +18,17 @@ class BaseTracer(ABC):
         user_id: str | UUID | None = None,
         session_id: str | None = None,
     ) -> Any:
-        """
-        Start a root trace for one user query.
-
-        Args:
-            name: Trace name (e.g. "rag_query")
-            input: Trace input dict (e.g. question, website_id)
-            user_id: Logged-in user ID (fixes "Unknown" user in dashboard)
-            session_id: Conversation/session ID for grouping multiple traces
-                        If None, trace won't be associated with a session
-        """
+        """Start a root trace for one user request / query."""
         pass
 
     @abstractmethod
     def end_trace(self, trace: Any, output: str | None = None) -> None:
-        """Close the trace after full pipeline completes."""
+        """Close the trace after the full pipeline completes."""
         pass
 
     @abstractmethod
     def start_span(self, trace: Any, name: str, input: dict | None = None) -> Any:
-        """Start a child span inside a trace (retrieval, reranking, etc.)."""
+        """Start a child span inside a trace."""
         pass
 
     @abstractmethod
@@ -72,19 +63,9 @@ class BaseTracer(ABC):
         comment: str | None = None,
         metadata: dict | None = None,
     ) -> None:
-        """
-        Attach a quality/evaluation score to a trace.
-
-        Use cases:
-          - User feedback (👍/👎 → 1.0/0.0)
-          - Auto-eval results (e.g. relevance=0.85)
-          - Human review scores
-
-        Args:
-            trace: The trace object returned by start_trace()
-            name: Score name (e.g. "relevance", "user_rating", "helpfulness")
-            value: Numeric score (typically 0.0 to 1.0 or 0 to 5)
-            comment: Optional human-readable explanation for the score
-            metadata: Optional extra context (e.g. evaluator name, auto-eval rule used)
-        """
+        """Attach a quality/evaluation score to a trace."""
         pass
+
+    def flush(self) -> None:
+        """Flush buffered events. Default no-op; providers may override."""
+        return None

@@ -27,10 +27,13 @@ dependencies = [
     # Lightweight client (no torch); lets us run the real model with no GPU.
     "gradio-client>=1.0.0",
     # -----------------------------
-    # Observability (optional at runtime — same pattern as main app)
+    # Observability (shared package — Langfuse + Sentry)
     # -----------------------------
-    "sentry-sdk[fastapi]>=2.0.0",
+    "platform-observability",
 ]
+
+[tool.uv.sources]
+platform-observability = { path = "../packages/platform_observability", editable = true }
 
 [project.optional-dependencies]
 # Local NVIDIA LocateAnything-3B detector — heavy, GPU-oriented deps.

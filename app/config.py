@@ -93,7 +93,11 @@ class Settings(BaseSettings):
     # CORS
     # =====================================================
     cors_origins: list[str] = Field(
-        default=["http://localhost:3000", "http://localhost:5173"],
+        default=[
+            "http://localhost:3001",
+            "http://localhost:3000",
+            "http://localhost:5173",
+        ],
         alias="CORS_ORIGINS",
     )
     cors_allow_methods: list[str] = Field(

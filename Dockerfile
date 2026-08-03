@@ -7,6 +7,7 @@ WORKDIR /app
 RUN pip install uv
 
 # Dependencies pehle copy karo (cache layer — code change pe reinstall nahi hoga)
+COPY packages/platform_observability ./packages/platform_observability
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 

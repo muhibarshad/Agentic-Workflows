@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.config import settings
+
 
 def test_health_ok(client):
     """Health endpoint auth-free hai aur config snapshot deta hai."""
@@ -10,4 +12,4 @@ def test_health_ok(client):
     assert body["status"] == "ok"
     assert "providers" in body
     assert set(body["providers"]) == {"describe", "analyze", "detect"}
-    assert body["local_detector_model"] == "nvidia/LocateAnything-3B"
+    assert body["local_detector_model"] == settings.local_detector_model

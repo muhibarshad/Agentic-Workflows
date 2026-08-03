@@ -1,17 +1,15 @@
 import sentry_sdk
 from sentry_sdk.integrations.asyncio import AsyncioIntegration
 from sentry_sdk.integrations.fastapi import FastApiIntegration
-from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
-from app.observability.error_tracker import BaseErrorTracker
+from platform_observability.error_tracker import BaseErrorTracker
 
 
 class SentryErrorTracker(BaseErrorTracker):
     """
     Sentry implementation of BaseErrorTracker.
-    FastAPI + SQLAlchemy + asyncio integrations auto-capture errors.
-    To swap to Datadog: create DatadogErrorTracker(BaseErrorTracker)
-    and change setup.py — nothing else in the app changes.
+    SQLAlchemy integration is optional — enable for the RAG API, skip for
+    services without a DB (e.g. vision-service).
     """
 
     def __init__(
@@ -20,21 +18,22 @@ class SentryErrorTracker(BaseErrorTracker):
         environment: str,
         debug: bool = False,
         send_default_pii: bool = False,
+        enable_sqlalchemy: bool = False,
     ) -> None:
+        integrations: list = [
+            FastApiIntegration(transaction_style="endpoint"),
+            AsyncioIntegration(),
+        ]
+        if enable_sqlalchemy:
+            from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+
+            integrations.append(SqlalchemyIntegration())
+
         sentry_sdk.init(
             dsn=dsn,
             environment=environment,
-            integrations=[
-                # Auto-captures FastAPI route exceptions
-                FastApiIntegration(transaction_style="endpoint"),
-                # Auto-captures SQLAlchemy query errors
-                SqlalchemyIntegration(),
-                # Auto-captures async task failures
-                AsyncioIntegration(),
-            ],
-            # 10% of requests traced in production, 100% in debug
+            integrations=integrations,
             traces_sample_rate=1.0 if debug else 0.1,
-            # Send user PII (emails, IPs) to Sentry if configured
             send_default_pii=send_default_pii,
         )
 

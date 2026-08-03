@@ -47,9 +47,11 @@ dependencies = [
     
     "sentry-sdk[fastapi]>=2.0.0",
     "langfuse>=2.0.0",
-
-    
+    "platform-observability",
 ]
+
+[tool.uv.sources]
+platform-observability = { path = "packages/platform_observability", editable = true }
 
 [dependency-groups]
 dev = [

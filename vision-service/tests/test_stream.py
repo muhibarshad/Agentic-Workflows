@@ -163,9 +163,9 @@ async def test_concurrent_frames_only_one_processed(session, png_base64):
 
     original = session.service.detect
 
-    async def slow_detect(image, labels, threshold=None):
+    async def slow_detect(image, labels, threshold=None, **kwargs):
         await asyncio.sleep(0.05)
-        return await original(image, labels, threshold)
+        return await original(image, labels, threshold, **kwargs)
 
     session.service.detect = slow_detect
 
@@ -188,7 +188,7 @@ async def test_busy_cleared_after_provider_failure(session, png_base64):
 
     session.configure(ConfigureMessage(labels=["person"]))
 
-    async def failing_detect(image, labels, threshold=None):
+    async def failing_detect(image, labels, threshold=None, **kwargs):
         raise ExternalServiceError("HF Space is down")
 
     session.service.detect = failing_detect

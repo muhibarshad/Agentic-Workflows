@@ -42,7 +42,7 @@ Three deployables, one repo, one set of engineering conventions.
 | RAG API | `app/` | 8000 | `make server` / `make run` |
 | Background worker | `app/worker/` | — | `make worker` |
 | Vision service | `vision-service/` | 8001 | `make vision` |
-| Frontend | `frontend/` | 3001 (dev) | `cd frontend && pnpm dev -p 3001` |
+| Frontend | `frontend/` | 3001 (dev) | `cd frontend && pnpm dev` |
 | Langfuse UI | docker | 3000 | `make observability-up` |
 
 > ⚠️ **Port 3000 clash:** Langfuse takes `:3000`. If you run the observability stack, start Next.js on another port (`pnpm dev -p 3001`) — otherwise `next dev` will fail to bind or silently move.
@@ -152,7 +152,7 @@ Each service in its own terminal:
 ```bash
 make run       # ① format → lint → test → migrate → postman sync → API + worker  (:8000)
 make vision    # ② vision service                                                (:8001)
-cd frontend && pnpm install && pnpm dev -p 3001   # ③ frontend                    (:3001)
+cd frontend && pnpm install && pnpm dev          # ③ frontend                    (:3001)
 ```
 
 Then open **http://localhost:3001/vision/live** and point your camera at something.
@@ -288,12 +288,12 @@ Next.js 16 App Router app in `frontend/`.
 cd frontend
 cp .env.example .env.local     # set VISION_API_KEY to match vision-service
 pnpm install
-pnpm dev -p 3001               # http://localhost:3001
+pnpm dev                       # http://localhost:3001 (default; avoids Langfuse :3000)
 ```
 
 | Script | Does |
 |--------|------|
-| `pnpm dev` | Dev server (add `-p 3001` to dodge Langfuse) |
+| `pnpm dev` | Dev server on **:3001** (avoids Langfuse on :3000) |
 | `pnpm build` / `pnpm start` | Production build / serve |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | `tsc --noEmit` |

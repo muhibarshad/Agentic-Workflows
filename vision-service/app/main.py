@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from platform_observability import get_tracer, setup_observability
 
 from app.config import settings
 from app.core.exceptions import AppException
@@ -20,26 +21,24 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI):
     """
     App start/stop lifecycle (main app ke lifespan jaisa).
-    Startup: logging setup, optional Sentry init, optional local-model
-    warm-start. Shutdown: cleanup hooks (abhi kuch nahi).
+    Startup: logging + shared observability (Langfuse/Sentry).
+    Shutdown: flush Langfuse buffers.
     """
     setup_logging()
     logger.info(f"Starting {settings.app_name} in {settings.app_env} mode")
 
-    # Optional error tracking — same Sentry pattern as the main app.
-    if settings.sentry_dsn:
-        try:
-            import sentry_sdk
-
-            sentry_sdk.init(
-                dsn=settings.sentry_dsn,
-                environment=settings.app_env,
-                send_default_pii=settings.sentry_send_default_pii,
-                traces_sample_rate=1.0 if settings.debug else 0.1,
-            )
-            logger.info("Sentry error tracker initialized.")
-        except ImportError:
-            logger.warning("sentry-sdk not installed — error tracking disabled.")
+    setup_observability(
+        service_name=settings.otel_service_name,
+        environment=settings.app_env,
+        debug=settings.debug,
+        release=f"{settings.app_name}:{settings.app_env}",
+        langfuse_public_key=settings.langfuse_public_key,
+        langfuse_secret_key=settings.langfuse_secret_key,
+        langfuse_host=settings.langfuse_host,
+        sentry_dsn=settings.sentry_dsn,
+        sentry_send_default_pii=settings.sentry_send_default_pii,
+        enable_sqlalchemy=False,
+    )
 
     # Optional: local detector ko startup pe warm karo (slower boot, lekin
     # pehli detect request fast). Default: lazy (first request pe load).
@@ -50,9 +49,20 @@ async def lifespan(app: FastAPI):
         if is_available():
             logger.info("Local detector ready.")
         else:
-            logger.warning("Local detector unavailable — detect will use configured provider fallback.")
+            logger.warning(
+                "Local detector unavailable — detect will use configured "
+                "provider fallback."
+            )
 
     yield
+
+    tracer = get_tracer()
+    if tracer is not None:
+        try:
+            tracer.flush()
+            logger.info("Langfuse flushed")
+        except Exception:
+            logger.exception("Langfuse flush failed during shutdown")
 
     logger.info("Shutting down vision-service")
 

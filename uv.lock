@@ -2387,6 +2387,21 @@ wheels = [
 ]
 
 [[package]]
+name = "platform-observability"
+version = "0.1.0"
+source = { editable = "packages/platform_observability" }
+dependencies = [
+    { name = "langfuse" },
+    { name = "sentry-sdk", extra = ["fastapi"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "langfuse", specifier = ">=2.0.0" },
+    { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=2.0.0" },
+]
+
+[[package]]
 name = "platformdirs"
 version = "4.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2863,6 +2878,7 @@ dependencies = [
     { name = "llama-index" },
     { name = "lxml" },
     { name = "pgvector" },
+    { name = "platform-observability" },
     { name = "pwdlib", extra = ["argon2"] },
     { name = "pydantic", extra = ["email"] },
     { name = "pydantic-settings" },
@@ -2898,6 +2914,7 @@ requires-dist = [
     { name = "llama-index", specifier = ">=0.13.0" },
     { name = "lxml", specifier = ">=5.3,<6" },
     { name = "pgvector", specifier = ">=0.4.1" },
+    { name = "platform-observability", editable = "packages/platform_observability" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.2.1" },
     { name = "pydantic", extras = ["email"], specifier = ">=2.11.7" },
     { name = "pydantic-settings", specifier = ">=2.10.1" },

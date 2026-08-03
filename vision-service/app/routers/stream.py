@@ -135,6 +135,7 @@ async def stream_detection(
         logger.exception(f"[{session.session_id}] stream crashed")
     finally:
         # Slot hamesha wapas — warna leak hoke service permanently "full" ho jati.
+        session.close()
         await limiter.release()
         logger.info(f"[{session.session_id}] stream closed {session.summary()}")
 

@@ -36,21 +36,29 @@ class FakeVisionService(VisionService):
     internals ke apne unit tests alag honge (mock ke saath).
     """
 
-    async def describe(self, image, prompt=None) -> DescribeResponse:
+    async def describe(self, image, prompt=None, *, enable_trace: bool = True):
         return DescribeResponse(
             description=f"a fake description (prompt={prompt})",
             provider="fake",
             model="fake-model",
         )
 
-    async def analyze(self, image, question) -> AnalyzeResponse:
+    async def analyze(self, image, question, *, enable_trace: bool = True):
         return AnalyzeResponse(
             answer=f"fake answer to: {question}",
             provider="fake",
             model="fake-model",
         )
 
-    async def detect(self, image, labels, threshold=None) -> DetectResponse:
+    async def detect(
+        self,
+        image,
+        labels,
+        threshold=None,
+        *,
+        enable_trace: bool = True,
+        session_id: str | None = None,
+    ):
         detections = [
             DetectionOut(label=labels[0], confidence=0.9, box=[1.0, 2.0, 3.0, 4.0])
         ]

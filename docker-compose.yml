@@ -225,12 +225,15 @@ services:
   # `--extra local` deps — not included in this Dockerfile.
   vision-service:
     build:
-      context: ./vision-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: vision-service/Dockerfile
     container_name: rag_vision
     profiles: [app]
     env_file:
       - ./vision-service/.env
+    environment:
+      LANGFUSE_HOST: http://langfuse-server:3000
+      OTEL_SERVICE_NAME: vision-service
     ports:
       - "8001:8001"
 

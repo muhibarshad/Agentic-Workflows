@@ -290,7 +290,7 @@ Frontend messages mirror karte hain:
 
 Local typically:
 
-- Frontend: `localhost:3000`
+- Frontend: `localhost:3001`
 - Vision WS: `ws://localhost:8001`
 - Ticket upstream: `http://localhost:8001`
 

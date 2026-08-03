@@ -1,30 +1,30 @@
 # ── Stage 1: dependency build ──────────────────────────────────────────
+# Build context MUST be the repo root (rag-docs-platform/) so the shared
+# packages/platform_observability path dep is visible.
+#   docker compose: context: .  dockerfile: vision-service/Dockerfile
 FROM python:3.13-slim AS builder
 
 WORKDIR /app
 
-# uv — fast installer
 RUN pip install uv
 
-# Dependencies pehle copy karo (cache layer — code change pe reinstall nahi hoga)
-COPY pyproject.toml ./
-# NOTE: sirf core deps install karte hain (CPU image). Local NVIDIA detector
-# ke heavy GPU deps (`--extra local`) yahan intentionally include NAHI —
-# woh alag GPU image / runtime install ke liye hain.
-RUN uv pip install --system --no-cache .
+COPY packages/platform_observability ./packages/platform_observability
+COPY vision-service/pyproject.toml vision-service/uv.lock ./vision-service/
+
+WORKDIR /app/vision-service
+# NOTE: sirf core deps (CPU image). Local NVIDIA detector GPU deps
+# (`--extra local`) intentionally excluded.
+RUN uv sync --frozen --no-dev
 
 # ── Stage 2: runtime ──────────────────────────────────────────────────
 FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
-# Builder se installed packages copy karo
-COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /app/vision-service/.venv /app/.venv
+COPY vision-service/app/ ./app/
 
-# Application code
-COPY app/ ./app/
-
+ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 

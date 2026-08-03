@@ -3,6 +3,9 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
+from typing import Any
+
+from platform_observability import get_tracer
 
 from app.config import settings
 from app.core.exceptions import AppException, ValidationError
@@ -75,6 +78,9 @@ class StreamSession:
     aur kal agar transport WebRTC ban jaye to yeh class waisi ki waisi chalti hai.
 
     Router ka kaam sirf transport hai; saara pacing/validation logic yahan.
+
+    Langfuse: ek session-level trace (configure → close). Per-frame detect
+    traces nahi — warna live loop dashboard flood kar deta.
     """
 
     session_id: str
@@ -94,6 +100,8 @@ class StreamSession:
     frames_dropped: int = 0
     total_latency_ms: int = 0
     _last_detect_finished_at: float = 0.0
+    _last_provider: str | None = None
+    _langfuse_trace: Any | None = field(default=None, repr=False)
 
     # ── Configure ─────────────────────────────────────────────────────────
     def configure(self, msg: ConfigureMessage) -> None:
@@ -106,11 +114,58 @@ class StreamSession:
         self.threshold = msg.threshold
         self.running = True
         logger.info(f"[{self.session_id}] configured labels={cleaned}")
+        self._start_session_trace()
 
     def stop(self) -> None:
         """Pause — connection khula rehta hai, bas frames maangna band."""
         self.running = False
         logger.info(f"[{self.session_id}] stopped by client")
+
+    def close(self) -> None:
+        """Connection ending — end the session-level Langfuse trace if any."""
+        self._end_session_trace()
+
+    def _start_session_trace(self) -> None:
+        if self._langfuse_trace is not None:
+            # Labels update mid-session — leave existing trace open.
+            return
+        tracer = get_tracer()
+        if not tracer:
+            return
+        try:
+            self._langfuse_trace = tracer.start_trace(
+                name="vision_live_session",
+                input={
+                    "labels": self.labels,
+                    "threshold": self.threshold,
+                    "provider": settings.vision_detect_provider,
+                },
+                session_id=self.session_id,
+            )
+        except Exception:
+            logger.exception(
+                f"[{self.session_id}] failed to start Langfuse live session trace"
+            )
+            self._langfuse_trace = None
+
+    def _end_session_trace(self) -> None:
+        if self._langfuse_trace is None:
+            return
+        tracer = get_tracer()
+        if not tracer:
+            self._langfuse_trace = None
+            return
+        try:
+            summary = self.summary()
+            if self._last_provider:
+                summary["provider"] = self._last_provider
+            tracer.end_trace(self._langfuse_trace, output=str(summary))
+        except Exception:
+            logger.exception(
+                f"[{self.session_id}] failed to end Langfuse live session trace"
+            )
+        finally:
+            self._langfuse_trace = None
 
     # ── Pacing ────────────────────────────────────────────────────────────
     def should_request_frame(self) -> bool:
@@ -162,9 +217,19 @@ class StreamSession:
 
         self.busy = True
         started = time.perf_counter()
+        result = None
         try:
             image = self._load_frame(msg.image)
-            result = await self.service.detect(image, self.labels, self.threshold)
+            # enable_trace=False — session-level trace already open; avoid
+            # flooding Langfuse with one root trace per live frame.
+            result = await self.service.detect(
+                image,
+                self.labels,
+                self.threshold,
+                enable_trace=False,
+                session_id=self.session_id,
+            )
+            self._last_provider = result.provider
         except AppException as exc:
             # Known/expected failure (bad image, provider down) — recoverable.
             logger.warning(f"[{self.session_id}] frame {msg.frame_id}: {exc.message}")
@@ -178,6 +243,11 @@ class StreamSession:
             # busy hamesha clear ho — warna session permanently jam ho jati.
             self.busy = False
             self._last_detect_finished_at = time.monotonic()
+
+        if result is None:
+            return StreamErrorMessage(
+                error="Internal error while processing frame", frame_id=msg.frame_id
+            )
 
         latency_ms = int((time.perf_counter() - started) * 1000)
         self.frames_processed += 1

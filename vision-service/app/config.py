@@ -182,7 +182,11 @@ class Settings(BaseSettings):
     # CORS
     # =====================================================
     cors_origins: list[str] = Field(
-        default=["http://localhost:3000", "http://localhost:5173"],
+        default=[
+            "http://localhost:3001",
+            "http://localhost:3000",
+            "http://localhost:5173",
+        ],
         alias="CORS_ORIGINS",
     )
     cors_allow_methods: list[str] = Field(
@@ -204,11 +208,25 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     # =====================================================
-    # Observability (optional — same Sentry pattern as main app)
+    # Observability (optional — shared platform_observability)
+    # Same Langfuse project as the main API; distinct service name.
     # =====================================================
+    otel_service_name: str = Field(
+        default="vision-service",
+        alias="OTEL_SERVICE_NAME",
+    )
     sentry_dsn: str | None = Field(default=None, alias="SENTRY_DSN")
     sentry_send_default_pii: bool = Field(
         default=False, alias="SENTRY_SEND_DEFAULT_PII"
+    )
+    langfuse_public_key: str | None = Field(
+        default=None, alias="LANGFUSE_PUBLIC_KEY"
+    )
+    langfuse_secret_key: str | None = Field(
+        default=None, alias="LANGFUSE_SECRET_KEY"
+    )
+    langfuse_host: str = Field(
+        default="http://localhost:3000", alias="LANGFUSE_HOST"
     )
 
     model_config = SettingsConfigDict(

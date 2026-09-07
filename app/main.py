@@ -12,7 +12,7 @@ from app.core.middleware import (
     unhandled_exception_handler,
 )
 from app.observability import setup_observability
-from app.routers import auth, documents, chat
+from app.routers import auth, business, chat, documents
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.rate_limiter import RateLimitMiddleware
 
@@ -80,6 +80,7 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Routers
 # =====================================================
 app.include_router(auth.router)
+app.include_router(business.router)
 app.include_router(documents.router)
 app.include_router(chat.router)
 

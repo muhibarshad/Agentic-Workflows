@@ -51,7 +51,12 @@ class AuthService:
 
         logger.info(f"New user registered: {user.id}")
 
-        access_token = create_access_token(user.id)
+        # Phase 1: workspace context bhi token mein embed karo
+        access_token = create_access_token(
+            user.id,
+            workspace_id=user.workspace_id,
+            role=user.role,
+        )
 
         return TokenResponse(
             access_token=access_token,
@@ -84,7 +89,12 @@ class AuthService:
         if not user.is_active:
             raise AuthError("Account is inactive")
 
-        access_token = create_access_token(user.id)
+        # Phase 1: workspace context bhi token mein embed karo
+        access_token = create_access_token(
+            user.id,
+            workspace_id=user.workspace_id,
+            role=user.role,
+        )
 
         logger.info(f"User logged in: {user.id}")
 

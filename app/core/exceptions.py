@@ -66,3 +66,31 @@ class ExternalServiceError(AppException):
 
     def __init__(self, message: str = "External service error"):
         super().__init__(message, status_code=502)
+
+
+# =====================================================
+# Phase 1: Multi-tenancy / Policy Exceptions
+# =====================================================
+
+
+class PolicyViolationError(AppException):
+    """
+    Jab koi agent action business policy ko violate kare.
+    Example: discount limit se zyada discount approve karna.
+    Phase 4+ mein policy engine isay raise karegi.
+    """
+
+    def __init__(self, message: str = "Action violates business policy"):
+        super().__init__(message, status_code=403)
+
+
+class ApprovalRequiredError(AppException):
+    """
+    Jab koi action human approval ke bagair execute nahi ho sakta.
+    Is exception ka data mein approval_request_id hoga taake
+    frontend user ko approval queue pe redirect kar sake.
+    """
+
+    def __init__(self, message: str = "Human approval required for this action"):
+        super().__init__(message, status_code=428)
+

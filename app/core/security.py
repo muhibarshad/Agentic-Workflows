@@ -34,10 +34,19 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # =====================================================
 
 
-def create_access_token(user_id: UUID) -> str:
+def create_access_token(
+    user_id: UUID,
+    workspace_id: UUID | None = None,
+    role: str | None = None,
+) -> str:
     """
     Login successful hone par yeh token banega jo user
     har request ke saath Authorization header mein bhejega.
+
+    Phase 1 evolution: workspace_id aur role bhi token mein embed
+    hote hain taake har request mein tenant context available ho
+    bina extra DB query ke. Agar user ne abhi workspace create nahi
+    kiya to yeh fields None hongi — backward compatible hai.
     """
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=settings.access_token_expire_minutes
@@ -49,6 +58,12 @@ def create_access_token(user_id: UUID) -> str:
         "iat": datetime.now(timezone.utc),  # issued at
     }
 
+    # Phase 1: workspace context embed karo — sirf agar available ho
+    if workspace_id is not None:
+        payload["workspace_id"] = str(workspace_id)
+    if role is not None:
+        payload["role"] = role
+
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
 
@@ -56,6 +71,11 @@ def decode_access_token(token: str) -> UUID:
     """
     Incoming request ke token ko verify karke usme se user_id nikalta hai.
     Agar token invalid/expired hai to AuthError raise hoga.
+
+    Note: yeh function abhi bhi sirf UUID return karta hai (backward
+    compatible). Workspace context User model se load hota hai — JWT
+    claims sirf optimization/cache ke liye hain, authoritative source
+    hamesha DB hai.
     """
     try:
         payload = jwt.decode(

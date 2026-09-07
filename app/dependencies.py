@@ -4,10 +4,12 @@ from fastapi import Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials  # ← yeh
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import AuthError
+from app.core.exceptions import AuthError, NotFoundError, PermissionDeniedError
 from app.database import get_db
 from app.models.user import User
+from app.models.workspace import Workspace
 from app.repositories.user_repository import UserRepository
+from app.repositories.workspace_repository import WorkspaceRepository
 from app.core.security import decode_access_token
 
 # ← yeh
@@ -37,3 +39,58 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+# =====================================================
+# Phase 1: Workspace Dependencies
+# =====================================================
+
+
+async def get_current_workspace(
+    current_user: CurrentUser,
+    db: DbSession,
+) -> Workspace:
+    """
+    Current user ke workspace ko resolve karta hai.
+    Agar user ne abhi workspace create nahi kiya to 404.
+    Yeh dependency un endpoints mein use hogi jo workspace-scoped
+    data access karte hain (business profile, products, campaigns, etc).
+    """
+    if current_user.workspace_id is None:
+        raise NotFoundError(
+            "No workspace found — please create a workspace first"
+        )
+
+    workspace_repo = WorkspaceRepository(db)
+    workspace = await workspace_repo.get_by_id(current_user.workspace_id)
+
+    if workspace is None:
+        raise NotFoundError("Workspace not found")
+
+    return workspace
+
+
+CurrentWorkspace = Annotated[Workspace, Depends(get_current_workspace)]
+
+
+def require_permission(*allowed_roles: str):
+    """
+    Factory function jo ek dependency return karta hai — sirf
+    specified roles wale users ko access milta hai.
+
+    Usage:
+        @router.delete("/workspace", dependencies=[Depends(require_permission("owner"))])
+        async def delete_workspace(...): ...
+
+        @router.put("/settings", dependencies=[Depends(require_permission("owner", "admin"))])
+        async def update_settings(...): ...
+    """
+
+    async def _check_permission(current_user: CurrentUser) -> User:
+        if current_user.role not in allowed_roles:
+            raise PermissionDeniedError(
+                f"This action requires one of: {', '.join(allowed_roles)}"
+            )
+        return current_user
+
+    return Depends(_check_permission)

@@ -30,8 +30,12 @@ async def _principal(request: Request, db) -> MCPPrincipal:
     api_key = request.headers.get("x-api-key")
     if api_key:
         key = await authenticate_api_key(db, api_key)
-        return MCPPrincipal(workspace_id=key.workspace_id, principal=f"apikey:{key.id}",
-                            scopes=key.scopes, trusted="tools:execute" in key.scopes)
+        return MCPPrincipal(
+            workspace_id=key.workspace_id,
+            principal=f"apikey:{key.id}",
+            scopes=key.scopes,
+            trusted="tools:execute" in key.scopes,
+        )
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
         raise AuthError("Missing credentials")
@@ -55,8 +59,14 @@ async def mcp_endpoint(server: str, request: Request, db: DbSession):
     response = await server_manager.get(name).handle(message, db, principal)
     if response is None:
         return Response(status_code=202)
-    return JSONResponse(response, headers={"MCP-Protocol-Version": request.headers.get(
-        "mcp-protocol-version", "2025-06-18")})
+    return JSONResponse(
+        response,
+        headers={
+            "MCP-Protocol-Version": request.headers.get(
+                "mcp-protocol-version", "2025-06-18"
+            )
+        },
+    )
 
 
 @router.get("/api/mcp/servers", tags=["MCP"])

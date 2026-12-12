@@ -21,7 +21,9 @@ class LeadCreate(SanitizedModel):
     is_decision_maker: bool | None = None
     need: str | None = Field(None, max_length=2000)
     timeline_days: int | None = Field(None, ge=0, le=3650)
-    auto_process: bool = Field(True, description="Run the lead_to_sale workflow immediately")
+    auto_process: bool = Field(
+        True, description="Run the lead_to_sale workflow immediately"
+    )
 
 
 class LeadUpdate(SanitizedModel):

@@ -65,7 +65,9 @@ class WorkflowRun(UUIDPrimaryKeyMixin, WorkspaceScopedMixin, TimestampMixin, Bas
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
-class WorkflowCheckpoint(UUIDPrimaryKeyMixin, WorkspaceScopedMixin, TimestampMixin, Base):
+class WorkflowCheckpoint(
+    UUIDPrimaryKeyMixin, WorkspaceScopedMixin, TimestampMixin, Base
+):
     __tablename__ = "workflow_checkpoints"
 
     run_id: Mapped[uuid.UUID] = mapped_column(

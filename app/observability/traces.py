@@ -25,8 +25,13 @@ recent_spans: deque[dict] = deque(maxlen=500)
 @asynccontextmanager
 async def span(name: str, kind: str = "internal", **attributes: Any):
     span_id = uuid4().hex[:16]
-    record = {"span_id": span_id, "name": name, "kind": kind,
-              "attributes": redact_obj(attributes), "status": "ok"}
+    record = {
+        "span_id": span_id,
+        "name": name,
+        "kind": kind,
+        "attributes": redact_obj(attributes),
+        "status": "ok",
+    }
     start = time.perf_counter()
     try:
         yield record

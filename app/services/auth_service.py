@@ -113,12 +113,16 @@ class AuthService:
         user's CURRENT workspace/role claims)."""
         from app.services.security_service import RefreshTokenService
 
-        user_id, new_refresh = await RefreshTokenService(self.db).rotate(raw_refresh_token)
+        user_id, new_refresh = await RefreshTokenService(self.db).rotate(
+            raw_refresh_token
+        )
         user = await self.user_repo.get_by_id(user_id)
         if user is None or not user.is_active:
             raise AuthError("User not found or inactive")
         return TokenResponse(
-            access_token=create_access_token(user.id, workspace_id=user.workspace_id, role=user.role),
+            access_token=create_access_token(
+                user.id, workspace_id=user.workspace_id, role=user.role
+            ),
             refresh_token=new_refresh,
             user=UserResponse.model_validate(user),
         )

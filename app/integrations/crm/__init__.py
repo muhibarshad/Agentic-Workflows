@@ -19,7 +19,9 @@ class CRMAdapter(ABC):
     provider: str
 
     @abstractmethod
-    async def upsert_lead(self, data: dict, idempotency_key: str) -> tuple[Lead, bool]: ...
+    async def upsert_lead(
+        self, data: dict, idempotency_key: str
+    ) -> tuple[Lead, bool]: ...
 
     @abstractmethod
     async def update_lead(self, lead_id: UUID, fields: dict) -> Lead | None: ...
@@ -37,7 +39,9 @@ class BuiltinCRMAdapter(CRMAdapter):
             existing = await self.repo.get_by(email=data["email"])
         if existing is not None:
             return existing, False
-        lead = await self.repo.create(commit=False, idempotency_key=idempotency_key, **data)
+        lead = await self.repo.create(
+            commit=False, idempotency_key=idempotency_key, **data
+        )
         return lead, True
 
     async def update_lead(self, lead_id, fields):

@@ -15,14 +15,30 @@ async def collect(state, rt):
 
 async def store(state, rt):
     a = state["analytics"]
-    await rt.memory.write("session", "executive_report:latest", a["summary"], SourceType.WORKFLOW,
-                          created_by="analytics", workflow_run_id=rt.run_id, commit=True)
+    await rt.memory.write(
+        "session",
+        "executive_report:latest",
+        a["summary"],
+        SourceType.WORKFLOW,
+        created_by="analytics",
+        workflow_run_id=rt.run_id,
+        commit=True,
+    )
     focus = (state.get("input") or {}).get("focus")
-    return {"report": {"summary": a["summary"], "anomalies": a["anomalies"],
-                       "recommendations": a["recommendations"], "kpis": a["kpis"], "focus": focus}}
+    return {
+        "report": {
+            "summary": a["summary"],
+            "anomalies": a["anomalies"],
+            "recommendations": a["recommendations"],
+            "kpis": a["kpis"],
+            "focus": focus,
+        }
+    }
 
 
-@register_workflow("executive_report", "1.0", "Weekly KPI + anomaly + recommendations report")
+@register_workflow(
+    "executive_report", "1.0", "Weekly KPI + anomaly + recommendations report"
+)
 def build_graph() -> StateGraph:
     g = StateGraph("executive_report", "1.0", "Executive report")
     g.add_node("collect", collect)

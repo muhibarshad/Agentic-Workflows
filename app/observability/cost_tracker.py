@@ -27,10 +27,14 @@ MODEL_PRICING_PER_MTOK: dict[str, tuple[float, float]] = {
 def compute_cost(usage: Usage) -> float:
     key = usage.model if usage.engine != "heuristic" and usage.model else "heuristic"
     in_price, out_price = MODEL_PRICING_PER_MTOK.get(key, (0.0, 0.0))
-    return round((usage.input_tokens * in_price + usage.output_tokens * out_price) / 1_000_000, 8)
+    return round(
+        (usage.input_tokens * in_price + usage.output_tokens * out_price) / 1_000_000, 8
+    )
 
 
-def estimate_cost(input_tokens: int, output_tokens: int, model: str = "heuristic") -> float:
+def estimate_cost(
+    input_tokens: int, output_tokens: int, model: str = "heuristic"
+) -> float:
     in_price, out_price = MODEL_PRICING_PER_MTOK.get(model, (0.0, 0.0))
     return round((input_tokens * in_price + output_tokens * out_price) / 1_000_000, 8)
 
@@ -39,7 +43,9 @@ class CostTracker:
     def __init__(self, db: AsyncSession, workspace_id: UUID):
         self.repo = UsageRepository(db, workspace_id)
 
-    async def record(self, agent: str, usage: Usage | None, run_id: UUID | None = None) -> float:
+    async def record(
+        self, agent: str, usage: Usage | None, run_id: UUID | None = None
+    ) -> float:
         if usage is None:
             return 0.0
         cost = compute_cost(usage)

@@ -51,12 +51,18 @@ breaker = CircuitBreaker()
 
 
 class A2AClient:
-    def __init__(self, base_url: str, api_key: str | None = None, timeout: float | None = None,
-                 transport: httpx.AsyncBaseTransport | None = None, retries: int = 1):
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str | None = None,
+        timeout: float | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+        retries: int = 1,
+    ):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout or settings.a2a_timeout_seconds
-        self.transport = transport
+        self.transport = transport or _test_transports.get(self.base_url)
         self.retries = retries
 
     @classmethod
@@ -66,12 +72,20 @@ class A2AClient:
             from app.memory.crypto import decrypt
 
             api_key = decrypt(entry["api_key_encrypted"])
-        return cls(entry["base_url"], api_key, transport=transport or _test_transports.get(entry["base_url"]))
+        return cls(
+            entry["base_url"],
+            api_key,
+            transport=transport or _test_transports.get(entry["base_url"]),
+        )
 
     def _client(self) -> httpx.AsyncClient:
         headers = {"X-API-Key": self.api_key} if self.api_key else {}
-        return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout, headers=headers,
-                                 transport=self.transport)
+        return httpx.AsyncClient(
+            base_url=self.base_url,
+            timeout=self.timeout,
+            headers=headers,
+            transport=self.transport,
+        )
 
     async def fetch_card(self) -> dict:
         try:
@@ -88,7 +102,9 @@ class A2AClient:
         key = self.base_url
         if not breaker.allow(key):
             raise A2AError("Circuit open — external agent recently failing")
-        rpc = JSONRPCRequest(method="message/send", params={"message": message.model_dump(mode="json")})
+        rpc = JSONRPCRequest(
+            method="message/send", params={"message": message.model_dump(mode="json")}
+        )
         last: Exception | None = None
         for _ in range(self.retries + 1):
             try:
@@ -107,8 +123,11 @@ class A2AClient:
         raise A2AError(f"External agent unavailable: {last}")
 
     async def run_skill(self, skill: str, data: dict) -> dict:
-        message = Message(role="user", parts=[DataPart(data={"skill": skill, **data})],
-                          metadata={"skill": skill})
+        message = Message(
+            role="user",
+            parts=[DataPart(data={"skill": skill, **data})],
+            metadata={"skill": skill},
+        )
         task = await self.send_message(message)
         if task.status.state != TaskState.COMPLETED:
             raise A2AError(f"Task ended in state {task.status.state.value}")
@@ -124,7 +143,9 @@ class A2AClient:
 _test_transports: dict[str, httpx.AsyncBaseTransport] = {}
 
 
-def register_test_transport(base_url: str, transport: httpx.AsyncBaseTransport | None) -> None:
+def register_test_transport(
+    base_url: str, transport: httpx.AsyncBaseTransport | None
+) -> None:
     if transport is None:
         _test_transports.pop(base_url, None)
     else:

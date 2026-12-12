@@ -189,9 +189,7 @@ class Settings(BaseSettings):
         default="http://localhost:8000", alias="PUBLIC_BASE_URL"
     )
     a2a_timeout_seconds: float = Field(default=10.0, alias="A2A_TIMEOUT_SECONDS")
-    a2a_allow_insecure_http: bool = Field(
-        default=True, alias="A2A_ALLOW_INSECURE_HTTP"
-    )
+    a2a_allow_insecure_http: bool = Field(default=True, alias="A2A_ALLOW_INSECURE_HTTP")
 
     model_config = SettingsConfigDict(
         env_file=".env",

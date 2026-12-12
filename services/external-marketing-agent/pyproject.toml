@@ -1,0 +1,9 @@
+[project]
+name = "external-marketing-agent"
+version = "1.0.0"
+description = "Standalone A2A-compatible marketing agent for AetherOS"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.116.0", "uvicorn[standard]>=0.35.0"]
+
+[dependency-groups]
+dev = ["pytest>=8.4.1", "httpx>=0.28.1"]

@@ -16,14 +16,51 @@ from abc import ABC, abstractmethod
 
 _WORD = re.compile(r"[a-z0-9؀-ۿ]+", re.I)
 _STOP = {
-    "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "is", "are", "be",
-    "it", "this", "that", "with", "as", "at", "by", "we", "you", "our", "your", "i",
-    "my", "me", "do", "does", "can", "will", "from", "if", "how", "what", "when",
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "of",
+    "to",
+    "in",
+    "on",
+    "for",
+    "is",
+    "are",
+    "be",
+    "it",
+    "this",
+    "that",
+    "with",
+    "as",
+    "at",
+    "by",
+    "we",
+    "you",
+    "our",
+    "your",
+    "i",
+    "my",
+    "me",
+    "do",
+    "does",
+    "can",
+    "will",
+    "from",
+    "if",
+    "how",
+    "what",
+    "when",
 }
 
 
 def tokenize(text: str) -> list[str]:
-    return [w for w in (m.group().lower() for m in _WORD.finditer(text or "")) if w not in _STOP]
+    return [
+        w
+        for w in (m.group().lower() for m in _WORD.finditer(text or ""))
+        if w not in _STOP
+    ]
 
 
 class BaseEmbedder(ABC):

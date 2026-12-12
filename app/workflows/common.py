@@ -7,7 +7,11 @@ from app.workflows.engine import NodeRuntime
 
 
 async def load_context_node(state: dict, rt: NodeRuntime) -> dict:
-    query = (state.get("input") or {}).get("goal") or (state.get("input") or {}).get("query") or ""
+    query = (
+        (state.get("input") or {}).get("goal")
+        or (state.get("input") or {}).get("query")
+        or ""
+    )
     context, report = await rt.assembler.assemble(query=query)
     return {"context": context.to_dict(), "context_report": report}
 

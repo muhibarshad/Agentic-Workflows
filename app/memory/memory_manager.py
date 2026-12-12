@@ -50,26 +50,45 @@ class MemoryManager:
         commit: bool = True,
     ) -> tuple[MemoryEntry | None, WriteDecision]:
         source_type = SourceType(source_type)
-        decision = decide(MemoryWriteRequest(
-            category=category, key=key, content=content, source_type=source_type.value,
-            created_by=created_by, business_approved=business_approved,
-            allow_sensitive=allow_sensitive, confidence=confidence,
-        ))
+        decision = decide(
+            MemoryWriteRequest(
+                category=category,
+                key=key,
+                content=content,
+                source_type=source_type.value,
+                created_by=created_by,
+                business_approved=business_approved,
+                allow_sensitive=allow_sensitive,
+                confidence=confidence,
+            )
+        )
         if not decision.persists:
             return None, decision
 
-        status = (MemoryStatus.PENDING_REVIEW if decision.action == WriteAction.STORE_PENDING_REVIEW
-                  else MemoryStatus.ACTIVE).value
+        status = (
+            MemoryStatus.PENDING_REVIEW
+            if decision.action == WriteAction.STORE_PENDING_REVIEW
+            else MemoryStatus.ACTIVE
+        ).value
         encrypted = decision.action == WriteAction.STORE_ENCRYPTED
-        prov = Provenance(source_type, created_by, source_id,
-                          str(workflow_run_id) if workflow_run_id else None, evidence or [])
+        prov = Provenance(
+            source_type,
+            created_by,
+            source_id,
+            str(workflow_run_id) if workflow_run_id else None,
+            evidence or [],
+        )
         entry = await self.repo.create(
             commit=commit,
             category=category,
             scope_key=scope_key,
             key=key,
             content=encrypt(content) if encrypted else content,
-            importance=importance if importance is not None else CATEGORY_IMPORTANCE.get(category, 0.5),
+            importance=(
+                importance
+                if importance is not None
+                else CATEGORY_IMPORTANCE.get(category, 0.5)
+            ),
             confidence=confidence,
             is_sensitive=decision.is_sensitive,
             is_encrypted=encrypted,
@@ -119,33 +138,51 @@ class MemoryManager:
             await self.db.commit()
         return count
 
-    async def recall(self, query: str = "", category: str | None = None,
-                     scope_key: str | None = None, limit: int = 10,
-                     include_sensitive: bool = False) -> list[dict]:
+    async def recall(
+        self,
+        query: str = "",
+        category: str | None = None,
+        scope_key: str | None = None,
+        limit: int = 10,
+        include_sensitive: bool = False,
+    ) -> list[dict]:
         """Rank active, non-expired memories by relevance*importance*recency."""
         await self.expire()
         now = utcnow()
         qtokens = set(tokenize(query))
         ranked = []
-        for entry in await self.repo.active(category=category, scope_key=scope_key, limit=1000):
+        for entry in await self.repo.active(
+            category=category, scope_key=scope_key, limit=1000
+        ):
             if entry.is_sensitive and not include_sensitive:
                 continue
             content = self.read_content(entry)
-            age_days = max((now - ensure_aware(entry.created_at)).total_seconds() / 86400, 0)
+            age_days = max(
+                (now - ensure_aware(entry.created_at)).total_seconds() / 86400, 0
+            )
             recency = math.exp(-age_days / 30)
-            relevance = (len(qtokens & set(tokenize(content + " " + entry.key))) / len(qtokens)
-                         if qtokens else 0.5)
+            relevance = (
+                len(qtokens & set(tokenize(content + " " + entry.key))) / len(qtokens)
+                if qtokens
+                else 0.5
+            )
             score = 0.5 * relevance + 0.3 * entry.importance + 0.2 * recency
             ranked.append((score, entry, content))
         ranked.sort(key=lambda r: r[0], reverse=True)
         out = []
         for score, entry, content in ranked[:limit]:
             entry.last_accessed_at = now
-            out.append({
-                "id": str(entry.id), "category": entry.category, "key": entry.key,
-                "content": content, "score": round(score, 4),
-                "source_type": entry.source_type, "created_by": entry.created_by,
-            })
+            out.append(
+                {
+                    "id": str(entry.id),
+                    "category": entry.category,
+                    "key": entry.key,
+                    "content": content,
+                    "score": round(score, 4),
+                    "source_type": entry.source_type,
+                    "created_by": entry.created_by,
+                }
+            )
         if out:
             await self.db.commit()
         return out

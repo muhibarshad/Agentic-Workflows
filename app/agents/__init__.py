@@ -21,8 +21,17 @@ from app.agents.support_agent import SupportAgent
 
 AGENT_REGISTRY: dict[str, type[BaseAgent]] = {
     cls.name: cls
-    for cls in (OnboardingAgent, PlannerAgent, SupervisorAgent, MarketingAgent, SalesAgent,
-                SupportAgent, InventoryAgent, AnalyticsAgent, QualityAgent)
+    for cls in (
+        OnboardingAgent,
+        PlannerAgent,
+        SupervisorAgent,
+        MarketingAgent,
+        SalesAgent,
+        SupportAgent,
+        InventoryAgent,
+        AnalyticsAgent,
+        QualityAgent,
+    )
 }
 
 
@@ -32,4 +41,11 @@ def get_agent(name: str) -> BaseAgent:
     return AGENT_REGISTRY[name]()
 
 
-__all__ = ["AGENT_REGISTRY", "AgentContext", "AgentResult", "BaseAgent", "ProposedAction", "get_agent"]
+__all__ = [
+    "AGENT_REGISTRY",
+    "AgentContext",
+    "AgentResult",
+    "BaseAgent",
+    "ProposedAction",
+    "get_agent",
+]

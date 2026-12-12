@@ -20,7 +20,9 @@ from app.services.customer_service import CustomerService
 router = APIRouter(prefix="/api/customers", tags=["Customers"])
 
 
-@router.post("/segments", response_model=SegmentResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/segments", response_model=SegmentResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_segment(data: SegmentCreate, ctx: WorkspaceCtx, db: DbSession):
     return await CustomerService(db, ctx.workspace_id).create_segment(data)
 
@@ -36,7 +38,9 @@ async def segmentation_summary(ctx: WorkspaceCtx, db: DbSession):
 
 
 @router.patch("/segments/{segment_id}", response_model=SegmentResponse)
-async def update_segment(segment_id: UUID, data: SegmentUpdate, ctx: WorkspaceCtx, db: DbSession):
+async def update_segment(
+    segment_id: UUID, data: SegmentUpdate, ctx: WorkspaceCtx, db: DbSession
+):
     return await CustomerService(db, ctx.workspace_id).update_segment(segment_id, data)
 
 
@@ -51,11 +55,22 @@ async def create_customer(data: CustomerCreate, ctx: WorkspaceCtx, db: DbSession
 
 
 @router.get("", response_model=Page[CustomerResponse])
-async def list_customers(ctx: WorkspaceCtx, db: DbSession, segment_id: UUID | None = None,
-                         limit: int = Query(50, le=200), offset: int = 0):
-    items, total = await CustomerService(db, ctx.workspace_id).list_customers(segment_id, limit, offset)
-    return Page(items=[CustomerResponse.model_validate(i) for i in items], total=total,
-                limit=limit, offset=offset)
+async def list_customers(
+    ctx: WorkspaceCtx,
+    db: DbSession,
+    segment_id: UUID | None = None,
+    limit: int = Query(50, le=200),
+    offset: int = 0,
+):
+    items, total = await CustomerService(db, ctx.workspace_id).list_customers(
+        segment_id, limit, offset
+    )
+    return Page(
+        items=[CustomerResponse.model_validate(i) for i in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{customer_id}", response_model=CustomerResponse)
@@ -64,8 +79,12 @@ async def get_customer(customer_id: UUID, ctx: WorkspaceCtx, db: DbSession):
 
 
 @router.patch("/{customer_id}", response_model=CustomerResponse)
-async def update_customer(customer_id: UUID, data: CustomerUpdate, ctx: WorkspaceCtx, db: DbSession):
-    return await CustomerService(db, ctx.workspace_id).update_customer(customer_id, data)
+async def update_customer(
+    customer_id: UUID, data: CustomerUpdate, ctx: WorkspaceCtx, db: DbSession
+):
+    return await CustomerService(db, ctx.workspace_id).update_customer(
+        customer_id, data
+    )
 
 
 @router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)

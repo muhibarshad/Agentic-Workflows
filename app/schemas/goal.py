@@ -9,12 +9,18 @@ from app.schemas.common import SanitizedModel
 
 
 class GoalRequest(SanitizedModel):
-    goal: str = Field(..., min_length=3, max_length=2000,
-                      examples=["Sell my products in Lahore with 100k budget"])
+    goal: str = Field(
+        ...,
+        min_length=3,
+        max_length=2000,
+        examples=["Sell my products in Lahore with 100k budget"],
+    )
 
 
 class ClarificationAnswers(BaseModel):
-    answers: dict = Field(..., examples=[{"budget": "50000", "target_customer": "women 25-35"}])
+    answers: dict = Field(
+        ..., examples=[{"budget": "50000", "target_customer": "women 25-35"}]
+    )
 
 
 class GoalResponse(BaseModel):

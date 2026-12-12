@@ -41,7 +41,9 @@ class MemoryEntry(UUIDPrimaryKeyMixin, WorkspaceScopedMixin, TimestampMixin, Bas
     __tablename__ = "memory_entries"
 
     category: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
-    scope_key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    scope_key: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, index=True
+    )
     key: Mapped[str] = mapped_column(String(255), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     importance: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)

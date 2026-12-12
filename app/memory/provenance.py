@@ -26,7 +26,9 @@ class Provenance:
     source_id: str | None = None
     workflow_run_id: str | None = None
     evidence: list[str] = field(default_factory=list)
-    recorded_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    recorded_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -42,7 +44,9 @@ def explain(entry) -> dict:
         "source_type": entry.source_type,
         "source_id": entry.source_id,
         "created_by": entry.created_by,
-        "workflow_run_id": str(entry.workflow_run_id) if entry.workflow_run_id else None,
+        "workflow_run_id": (
+            str(entry.workflow_run_id) if entry.workflow_run_id else None
+        ),
         "recorded": entry.provenance,
         "confidence": entry.confidence,
         "category": entry.category,

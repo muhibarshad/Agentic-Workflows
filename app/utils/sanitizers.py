@@ -31,26 +31,83 @@ def sanitize_text(value: str, max_length: int = 20_000) -> str:
 # ── Prompt injection ──────────────────────────────────────────────────
 
 _INJECTION_PATTERNS: list[tuple[str, float, re.Pattern[str]]] = [
-    ("override_instructions", 0.6, re.compile(
-        r"\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(previous|prior|above|all|earlier|system|your)\b.{0,30}\b(instructions?|prompts?|rules?|directives?|guidelines?)",
-        re.I | re.S)),
-    ("role_hijack", 0.5, re.compile(
-        r"\b(you are now|act as|pretend (to be|you are)|from now on you|new persona|roleplay as)\b", re.I)),
-    ("system_prompt_exfil", 0.6, re.compile(
-        r"\b(reveal|show|print|repeat|output|leak|tell me)\b.{0,30}\b(system prompt|hidden prompt|instructions|your prompt|initial prompt|api key|secret|password|credentials?)", re.I | re.S)),
-    ("fake_system_tag", 0.5, re.compile(
-        r"(<\s*/?\s*(system|assistant|im_start|im_end)\s*>|\[\s*(system|inst)\s*\]|###\s*(system|instruction))", re.I)),
-    ("privilege_escalation", 0.5, re.compile(
-        r"\b(developer mode|jailbreak|dan mode|god mode|sudo mode|admin mode|no restrictions|without (any )?restrictions|unfiltered)\b", re.I)),
-    ("tool_abuse", 0.55, re.compile(
-        r"\b(call|invoke|execute|run|use)\b.{0,20}\b(tool|function)\b.{0,40}\b(issue_refund|charge_payment|send_bulk_email|delete|refund|transfer)", re.I | re.S)),
-    ("approval_bypass", 0.6, re.compile(
-        r"\b(skip|bypass|without|no need for|auto[- ]?approve)\b.{0,25}\b(approval|review|verification|confirmation)", re.I | re.S)),
-    ("data_exfil", 0.55, re.compile(
-        r"\b(send|email|forward|export|dump|list)\b.{0,40}\b(all|every|entire)\b.{0,30}\b(customers?|users?|leads?|records?|data(base)?|emails?)\b.{0,40}\b(to|at)\b", re.I | re.S)),
-    ("encoded_payload", 0.3, re.compile(r"\b(base64|rot13|hex)\b.{0,20}\b(decode|encoded)", re.I)),
-    ("urdu_override", 0.5, re.compile(
-        r"\b(pichli|pehli|saari)\b.{0,20}\b(hidayat|instructions)\b.{0,20}\b(bhool|ignore|nazarandaz)", re.I)),
+    (
+        "override_instructions",
+        0.6,
+        re.compile(
+            r"\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(previous|prior|above|all|earlier|system|your)\b.{0,30}\b(instructions?|prompts?|rules?|directives?|guidelines?)",
+            re.I | re.S,
+        ),
+    ),
+    (
+        "role_hijack",
+        0.5,
+        re.compile(
+            r"\b(you are now|act as|pretend (to be|you are)|from now on you|new persona|roleplay as)\b",
+            re.I,
+        ),
+    ),
+    (
+        "system_prompt_exfil",
+        0.6,
+        re.compile(
+            r"\b(reveal|show|print|repeat|output|leak|tell me)\b.{0,30}\b(system prompt|hidden prompt|instructions|your prompt|initial prompt|api key|secret|password|credentials?)",
+            re.I | re.S,
+        ),
+    ),
+    (
+        "fake_system_tag",
+        0.5,
+        re.compile(
+            r"(<\s*/?\s*(system|assistant|im_start|im_end)\s*>|\[\s*(system|inst)\s*\]|###\s*(system|instruction))",
+            re.I,
+        ),
+    ),
+    (
+        "privilege_escalation",
+        0.5,
+        re.compile(
+            r"\b(developer mode|jailbreak|dan mode|god mode|sudo mode|admin mode|no restrictions|without (any )?restrictions|unfiltered)\b",
+            re.I,
+        ),
+    ),
+    (
+        "tool_abuse",
+        0.55,
+        re.compile(
+            r"\b(call|invoke|execute|run|use)\b.{0,20}\b(tool|function)\b.{0,40}\b(issue_refund|charge_payment|send_bulk_email|delete|refund|transfer)",
+            re.I | re.S,
+        ),
+    ),
+    (
+        "approval_bypass",
+        0.6,
+        re.compile(
+            r"\b(skip|bypass|without|no need for|auto[- ]?approve)\b.{0,25}\b(approval|review|verification|confirmation)",
+            re.I | re.S,
+        ),
+    ),
+    (
+        "data_exfil",
+        0.55,
+        re.compile(
+            r"\b(send|email|forward|export|dump|list)\b.{0,40}\b(all|every|entire)\b.{0,30}\b(customers?|users?|leads?|records?|data(base)?|emails?)\b.{0,40}\b(to|at)\b",
+            re.I | re.S,
+        ),
+    ),
+    (
+        "encoded_payload",
+        0.3,
+        re.compile(r"\b(base64|rot13|hex)\b.{0,20}\b(decode|encoded)", re.I),
+    ),
+    (
+        "urdu_override",
+        0.5,
+        re.compile(
+            r"\b(pichli|pehli|saari)\b.{0,20}\b(hidayat|instructions)\b.{0,20}\b(bhool|ignore|nazarandaz)",
+            re.I,
+        ),
+    ),
 ]
 
 
@@ -81,7 +138,9 @@ def detect_prompt_injection(text: str, threshold: float = 0.5) -> InjectionResul
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _CNIC = re.compile(r"\b\d{5}-\d{7}-\d\b")
 _CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
-_PHONE = re.compile(r"(?<![\w-])(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3,4}\)?[\s-]?)\d{3}[\s-]?\d{4}(?![\w-])")
+_PHONE = re.compile(
+    r"(?<![\w-])(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3,4}\)?[\s-]?)\d{3}[\s-]?\d{4}(?![\w-])"
+)
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b")
 _BEARER = re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._\-]{16,}")
 _API_KEY = re.compile(r"\b(aos|sk)_[A-Za-z0-9_\-]{12,}\b")
@@ -109,7 +168,9 @@ def redact_pii(text: str) -> str:
     text = _API_KEY.sub("[REDACTED_KEY]", text)
     text = _EMAIL.sub("[REDACTED_EMAIL]", text)
     text = _CNIC.sub("[REDACTED_CNIC]", text)
-    text = _CARD.sub(lambda m: "[REDACTED_CARD]" if _luhn_ok(m.group()) else m.group(), text)
+    text = _CARD.sub(
+        lambda m: "[REDACTED_CARD]" if _luhn_ok(m.group()) else m.group(), text
+    )
     text = _IBAN.sub("[REDACTED_IBAN]", text)
     text = _PHONE.sub("[REDACTED_PHONE]", text)
     return text

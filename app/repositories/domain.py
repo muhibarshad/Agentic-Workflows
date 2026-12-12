@@ -44,15 +44,23 @@ from app.repositories.base import WorkspaceScopedRepository
 class ProductRepository(WorkspaceScopedRepository[Product]):
     model = Product
 
-    async def search(self, query: str | None = None, active_only: bool = False,
-                     limit: int = 100, offset: int = 0) -> list[Product]:
+    async def search(
+        self,
+        query: str | None = None,
+        active_only: bool = False,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Product]:
         stmt = self._base()
         if active_only:
             stmt = stmt.where(Product.is_active.is_(True))
         if query:
             like = f"%{query.lower()}%"
             stmt = stmt.where(
-                or_(func.lower(Product.name).like(like), func.lower(Product.sku).like(like))
+                or_(
+                    func.lower(Product.name).like(like),
+                    func.lower(Product.sku).like(like),
+                )
             )
         stmt = stmt.order_by(Product.name).limit(limit).offset(offset)
         return list((await self.session.execute(stmt)).scalars().all())
@@ -167,8 +175,12 @@ class AuditEventRepository(WorkspaceScopedRepository[AuditEvent]):
 class MemoryRepository(WorkspaceScopedRepository[MemoryEntry]):
     model = MemoryEntry
 
-    async def active(self, category: str | None = None, scope_key: str | None = None,
-                     limit: int = 200) -> list[MemoryEntry]:
+    async def active(
+        self,
+        category: str | None = None,
+        scope_key: str | None = None,
+        limit: int = 200,
+    ) -> list[MemoryEntry]:
         stmt = self._base().where(MemoryEntry.status == "active")
         if category:
             stmt = stmt.where(MemoryEntry.category == category)
@@ -199,7 +211,9 @@ class UsageRepository(WorkspaceScopedRepository[UsageRecord]):
         stmt = select(
             func.count(UsageRecord.id),
             func.coalesce(func.sum(UsageRecord.cost_usd), 0.0),
-            func.coalesce(func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0),
+            func.coalesce(
+                func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0
+            ),
             func.coalesce(func.avg(UsageRecord.latency_ms), 0.0),
         ).where(UsageRecord.workspace_id == self.workspace_id)
         count, cost, tokens, latency = (await self.session.execute(stmt)).one()

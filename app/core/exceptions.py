@@ -95,7 +95,6 @@ class ApprovalRequiredError(AppException):
         super().__init__(message, status_code=428)
 
 
-
 class RateLimitError(AppException):
     """Too many attempts (e.g. login brute-force protection)."""
 

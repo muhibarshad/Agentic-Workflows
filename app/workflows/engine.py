@@ -35,7 +35,9 @@ Router = Callable[[dict], str]
 class Interrupt(Exception):
     """Pause the workflow. ``updates`` are merged into state before saving."""
 
-    def __init__(self, kind: str, payload: dict | None = None, updates: dict | None = None):
+    def __init__(
+        self, kind: str, payload: dict | None = None, updates: dict | None = None
+    ):
         super().__init__(kind)
         self.kind = kind
         self.payload = payload or {}
@@ -97,7 +99,9 @@ class StateGraph:
         self.conditional: dict[str, tuple[Router, dict[str, str] | None]] = {}
         self.entry: str | None = None
 
-    def add_node(self, name: str, fn: NodeFn, retry: RetryPolicy | None = None) -> "StateGraph":
+    def add_node(
+        self, name: str, fn: NodeFn, retry: RetryPolicy | None = None
+    ) -> "StateGraph":
         if name in self.nodes or name == END:
             raise ValueError(f"Duplicate/invalid node name '{name}'")
         self.nodes[name] = Node(name, fn, retry or RetryPolicy())
@@ -107,8 +111,9 @@ class StateGraph:
         self.edges[source] = target
         return self
 
-    def add_conditional_edges(self, source: str, router: Router,
-                              mapping: dict[str, str] | None = None) -> "StateGraph":
+    def add_conditional_edges(
+        self, source: str, router: Router, mapping: dict[str, str] | None = None
+    ) -> "StateGraph":
         self.conditional[source] = (router, mapping)
         return self
 
@@ -139,7 +144,9 @@ class StateGraph:
             key = router(state)
             target = mapping.get(key, key) if mapping else key
             if target != END and target not in self.nodes:
-                raise ValueError(f"Router of '{current}' returned unknown target '{target}'")
+                raise ValueError(
+                    f"Router of '{current}' returned unknown target '{target}'"
+                )
             return target
         return self.edges[current]
 
@@ -148,8 +155,14 @@ class StateGraph:
         for s, (_, mapping) in self.conditional.items():
             for label, d in (mapping or {}).items():
                 edges.append({"from": s, "to": d, "condition": label})
-        return {"name": self.name, "version": self.version, "description": self.description,
-                "entry": self.entry, "nodes": list(self.nodes), "edges": edges}
+        return {
+            "name": self.name,
+            "version": self.version,
+            "description": self.description,
+            "entry": self.entry,
+            "nodes": list(self.nodes),
+            "edges": edges,
+        }
 
 
 def parallel_node(branches: dict[str, NodeFn]) -> NodeFn:
@@ -159,7 +172,9 @@ def parallel_node(branches: dict[str, NodeFn]) -> NodeFn:
     async def _run(state: dict, rt: NodeRuntime) -> dict:
         names = list(branches)
         results = await asyncio.gather(
-            *(branches[n](copy.deepcopy(state), rt) for n in names), return_exceptions=True)
+            *(branches[n](copy.deepcopy(state), rt) for n in names),
+            return_exceptions=True,
+        )
         joined = {}
         for name, res in zip(names, results):
             if isinstance(res, BaseException):
@@ -183,8 +198,15 @@ class Checkpoint:
 
 
 class Checkpointer(Protocol):
-    async def save(self, run_id, sequence: int, node: str, next_node: str | None,
-                   status: str, state: dict) -> None: ...
+    async def save(
+        self,
+        run_id,
+        sequence: int,
+        node: str,
+        next_node: str | None,
+        status: str,
+        state: dict,
+    ) -> None: ...
 
     async def latest(self, run_id) -> Checkpoint | None: ...
 
@@ -195,7 +217,8 @@ class InMemoryCheckpointer:
 
     async def save(self, run_id, sequence, node, next_node, status, state):
         self.store.setdefault(run_id, []).append(
-            Checkpoint(sequence, node, next_node, status, copy.deepcopy(state)))
+            Checkpoint(sequence, node, next_node, status, copy.deepcopy(state))
+        )
 
     async def latest(self, run_id):
         items = self.store.get(run_id)
@@ -215,7 +238,9 @@ class RunResult:
 
 
 class GraphExecutor:
-    def __init__(self, graph: StateGraph, checkpointer: Checkpointer, max_steps: int = 200):
+    def __init__(
+        self, graph: StateGraph, checkpointer: Checkpointer, max_steps: int = 200
+    ):
         self.graph = graph.compile()
         self.checkpointer = checkpointer
         self.max_steps = max_steps
@@ -236,8 +261,15 @@ class GraphExecutor:
                     await asyncio.sleep(delay)
                     delay *= node.retry.multiplier
 
-    async def run(self, run_id, state: dict, rt: NodeRuntime, start_node: str | None = None,
-                  resume: Any = None, sequence: int = 0) -> RunResult:
+    async def run(
+        self,
+        run_id,
+        state: dict,
+        rt: NodeRuntime,
+        start_node: str | None = None,
+        resume: Any = None,
+        sequence: int = 0,
+    ) -> RunResult:
         state = to_jsonable(state)
         state.setdefault("_trace", [])
         node_name = start_node or self.graph.entry
@@ -245,45 +277,104 @@ class GraphExecutor:
         steps = 0
         while node_name != END:
             if steps >= self.max_steps:
-                return RunResult("failed", state, node_name, node_name,
-                                 error="max_steps_exceeded", steps=steps, sequence=sequence)
+                return RunResult(
+                    "failed",
+                    state,
+                    node_name,
+                    node_name,
+                    error="max_steps_exceeded",
+                    steps=steps,
+                    sequence=sequence,
+                )
             node = self.graph.nodes[node_name]
             started = time.perf_counter()
             try:
                 updates = await self._call(node, state, rt)
             except Interrupt as intr:
                 state.update(to_jsonable(intr.updates))
-                state["_trace"].append({"node": node_name, "status": "interrupted",
-                                        "ms": round((time.perf_counter() - started) * 1000, 2)})
+                state["_trace"].append(
+                    {
+                        "node": node_name,
+                        "status": "interrupted",
+                        "ms": round((time.perf_counter() - started) * 1000, 2),
+                    }
+                )
                 sequence += 1
-                await self.checkpointer.save(run_id, sequence, node_name, node_name, "interrupted", state)
-                return RunResult("interrupted", state, node_name, node_name,
-                                 interrupt={"kind": intr.kind, **to_jsonable(intr.payload)},
-                                 steps=steps, sequence=sequence)
+                await self.checkpointer.save(
+                    run_id, sequence, node_name, node_name, "interrupted", state
+                )
+                return RunResult(
+                    "interrupted",
+                    state,
+                    node_name,
+                    node_name,
+                    interrupt={"kind": intr.kind, **to_jsonable(intr.payload)},
+                    steps=steps,
+                    sequence=sequence,
+                )
             except WorkflowAbort as abort:
                 state.update(to_jsonable(abort.updates))
-                state["_trace"].append({"node": node_name, "status": abort.status,
-                                        "ms": round((time.perf_counter() - started) * 1000, 2)})
+                state["_trace"].append(
+                    {
+                        "node": node_name,
+                        "status": abort.status,
+                        "ms": round((time.perf_counter() - started) * 1000, 2),
+                    }
+                )
                 sequence += 1
-                await self.checkpointer.save(run_id, sequence, node_name, None, abort.status, state)
-                return RunResult(abort.status, state, None, node_name, error=abort.reason,
-                                 steps=steps + 1, sequence=sequence)
+                await self.checkpointer.save(
+                    run_id, sequence, node_name, None, abort.status, state
+                )
+                return RunResult(
+                    abort.status,
+                    state,
+                    None,
+                    node_name,
+                    error=abort.reason,
+                    steps=steps + 1,
+                    sequence=sequence,
+                )
             except Exception as exc:
-                state["_trace"].append({"node": node_name, "status": "failed",
-                                        "error": f"{type(exc).__name__}: {exc}",
-                                        "ms": round((time.perf_counter() - started) * 1000, 2)})
+                state["_trace"].append(
+                    {
+                        "node": node_name,
+                        "status": "failed",
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "ms": round((time.perf_counter() - started) * 1000, 2),
+                    }
+                )
                 sequence += 1
-                await self.checkpointer.save(run_id, sequence, node_name, node_name, "failed", state)
-                return RunResult("failed", state, node_name, node_name,
-                                 error=f"{type(exc).__name__}: {exc}", steps=steps, sequence=sequence)
+                await self.checkpointer.save(
+                    run_id, sequence, node_name, node_name, "failed", state
+                )
+                return RunResult(
+                    "failed",
+                    state,
+                    node_name,
+                    node_name,
+                    error=f"{type(exc).__name__}: {exc}",
+                    steps=steps,
+                    sequence=sequence,
+                )
             rt.resume = None  # resume value is consumed by the first node only
             state.update(to_jsonable(updates))
-            state["_trace"].append({"node": node_name, "status": "completed",
-                                    "ms": round((time.perf_counter() - started) * 1000, 2)})
+            state["_trace"].append(
+                {
+                    "node": node_name,
+                    "status": "completed",
+                    "ms": round((time.perf_counter() - started) * 1000, 2),
+                }
+            )
             steps += 1
             next_name = self.graph.next_node(node_name, state)
             sequence += 1
-            await self.checkpointer.save(run_id, sequence, node_name, next_name,
-                                         "completed" if next_name == END else "running", state)
+            await self.checkpointer.save(
+                run_id,
+                sequence,
+                node_name,
+                next_name,
+                "completed" if next_name == END else "running",
+                state,
+            )
             node_name = next_name
         return RunResult("completed", state, None, None, steps=steps, sequence=sequence)

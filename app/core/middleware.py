@@ -141,7 +141,9 @@ class TenantIsolationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-            return JSONResponse(status_code=413, content={"error": "Request body too large"})
+            return JSONResponse(
+                status_code=413, content={"error": "Request body too large"}
+            )
 
         requested = request.headers.get("x-workspace-id")
         auth = request.headers.get("authorization", "")
@@ -151,14 +153,17 @@ class TenantIsolationMiddleware(BaseHTTPMiddleware):
             from app.config import settings
 
             try:
-                claims = jwt.decode(auth[7:], settings.secret_key, algorithms=[settings.algorithm])
+                claims = jwt.decode(
+                    auth[7:], settings.secret_key, algorithms=[settings.algorithm]
+                )
             except JWTError:
                 claims = {}
             token_ws = claims.get("workspace_id")
             if token_ws and token_ws != requested:
                 logger.warning("cross_tenant_request_blocked")
-                return JSONResponse(status_code=403,
-                                    content={"error": "Cross-tenant access denied"})
+                return JSONResponse(
+                    status_code=403, content={"error": "Cross-tenant access denied"}
+                )
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")

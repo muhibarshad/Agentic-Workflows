@@ -27,7 +27,12 @@ class TaskState(str, enum.Enum):
     UNKNOWN = "unknown"
 
 
-TERMINAL_STATES = {TaskState.COMPLETED, TaskState.CANCELED, TaskState.FAILED, TaskState.REJECTED}
+TERMINAL_STATES = {
+    TaskState.COMPLETED,
+    TaskState.CANCELED,
+    TaskState.FAILED,
+    TaskState.REJECTED,
+}
 
 
 class TextPart(BaseModel):
@@ -56,7 +61,9 @@ class Message(BaseModel):
 class TaskStatus(BaseModel):
     state: TaskState
     message: Message | None = None
-    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    timestamp: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
 
 
 class Artifact(BaseModel):
@@ -108,7 +115,9 @@ class AgentCard(BaseModel):
     version: str = "1.0.0"
     preferredTransport: str = "JSONRPC"
     capabilities: AgentCapabilities = Field(default_factory=AgentCapabilities)
-    defaultInputModes: list[str] = Field(default_factory=lambda: ["application/json", "text/plain"])
+    defaultInputModes: list[str] = Field(
+        default_factory=lambda: ["application/json", "text/plain"]
+    )
     defaultOutputModes: list[str] = Field(default_factory=lambda: ["application/json"])
     skills: list[AgentSkill] = Field(..., min_length=1)
     securitySchemes: dict[str, SecurityScheme] = Field(default_factory=dict)

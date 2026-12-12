@@ -36,7 +36,7 @@ def chunk_text(text: str, max_words: int = 120, overlap: int = 20) -> list[str]:
             buffer = buffer[-overlap:] if overlap else []
         while len(words) > max_words:
             chunks.append(" ".join(buffer + words[: max_words - len(buffer)]))
-            words = words[max_words - len(buffer) - overlap:]
+            words = words[max_words - len(buffer) - overlap :]
             buffer = []
         buffer.extend(words)
     if buffer:
@@ -51,7 +51,9 @@ class KnowledgeService:
         self.chunks = KnowledgeChunkRepository(db, workspace_id)
         self.embedder = get_local_embedder()
 
-    async def create(self, data: KnowledgeCreate, commit: bool = True) -> KnowledgeSource:
+    async def create(
+        self, data: KnowledgeCreate, commit: bool = True
+    ) -> KnowledgeSource:
         injection = detect_prompt_injection(data.content)
         source = await self.sources.create(
             commit=False,
@@ -62,7 +64,9 @@ class KnowledgeService:
             flagged_injection=injection.is_injection,
         )
         if injection.is_injection:
-            logger.warning(f"Knowledge source {source.id} flagged for prompt injection: {injection.matched}")
+            logger.warning(
+                f"Knowledge source {source.id} flagged for prompt injection: {injection.matched}"
+            )
         await self.embed_source(source)
         if commit:
             await self.db.commit()
@@ -80,8 +84,11 @@ class KnowledgeService:
         pieces = chunk_text(source.content)
         for i, piece in enumerate(pieces):
             await self.chunks.create(
-                commit=False, source_id=source.id, chunk_index=i,
-                content=piece, embedding=self.embedder.embed(f"{source.title}\n{piece}"),
+                commit=False,
+                source_id=source.id,
+                chunk_index=i,
+                content=piece,
+                embedding=self.embedder.embed(f"{source.title}\n{piece}"),
             )
         source.embedding_status = EmbeddingStatus.EMBEDDED.value
         source.chunk_count = len(pieces)
@@ -93,14 +100,20 @@ class KnowledgeService:
             raise NotFoundError("Knowledge source not found")
         return src
 
-    async def list(self, source_type: str | None = None, limit: int = 100, offset: int = 0):
-        items = await self.sources.list(limit=limit, offset=offset, source_type=source_type)
+    async def list(
+        self, source_type: str | None = None, limit: int = 100, offset: int = 0
+    ):
+        items = await self.sources.list(
+            limit=limit, offset=offset, source_type=source_type
+        )
         return items, await self.sources.count(source_type=source_type)
 
     async def delete(self, source_id: UUID) -> None:
         await self.sources.delete(await self.get(source_id))
 
-    async def search(self, query: str, top_k: int = 5, min_score: float = 0.05) -> list[KnowledgeSearchHit]:
+    async def search(
+        self, query: str, top_k: int = 5, min_score: float = 0.05
+    ) -> list[KnowledgeSearchHit]:
         qvec = self.embedder.embed(query)
         qtokens = set(tokenize(query))
         sources = {s.id: s for s in await self.sources.list(limit=10_000)}
@@ -113,10 +126,15 @@ class KnowledgeService:
             overlap = len(qtokens & ctokens) / max(len(qtokens), 1)
             score = 0.6 * cosine(qvec, chunk.embedding) + 0.4 * overlap
             if score >= min_score:
-                scored.append(KnowledgeSearchHit(
-                    source_id=src.id, title=src.title, source_type=src.source_type,
-                    content=chunk.content, score=round(score, 4),
-                ))
+                scored.append(
+                    KnowledgeSearchHit(
+                        source_id=src.id,
+                        title=src.title,
+                        source_type=src.source_type,
+                        content=chunk.content,
+                        score=round(score, 4),
+                    )
+                )
         scored.sort(key=lambda h: h.score, reverse=True)
         # one best chunk per source keeps answers diverse
         seen: set = set()

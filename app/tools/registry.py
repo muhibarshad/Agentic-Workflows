@@ -67,17 +67,27 @@ class ToolSpec:
                 "idempotentHint": True,
                 "openWorldHint": self.category == ToolCategory.EXTERNAL_SIDE_EFFECT,
             },
-            "_meta": {"risk_level": self.risk_level.value, "category": self.category.value},
+            "_meta": {
+                "risk_level": self.risk_level.value,
+                "category": self.category.value,
+            },
         }
 
 
 TOOL_REGISTRY: dict[str, ToolSpec] = {}
 
 
-def tool(name: str, description: str, server: str, category: ToolCategory,
-         input_model: type[BaseModel]):
+def tool(
+    name: str,
+    description: str,
+    server: str,
+    category: ToolCategory,
+    input_model: type[BaseModel],
+):
     def decorator(fn: Handler) -> Handler:
-        TOOL_REGISTRY[name] = ToolSpec(name, description, server, category, input_model, fn)
+        TOOL_REGISTRY[name] = ToolSpec(
+            name, description, server, category, input_model, fn
+        )
         return fn
 
     return decorator

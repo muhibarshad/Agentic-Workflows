@@ -40,7 +40,12 @@ class WorkspaceScopedRepository(Generic[ModelT]):
             await self.session.flush()
         return obj
 
-    async def get(self, obj_id: UUID) -> ModelT | None:
+    async def get(self, obj_id: UUID | str) -> ModelT | None:
+        if isinstance(obj_id, str):
+            try:
+                obj_id = UUID(obj_id)
+            except ValueError:
+                return None
         result = await self.session.execute(self._base().where(self.model.id == obj_id))
         return result.scalar_one_or_none()
 
@@ -70,8 +75,10 @@ class WorkspaceScopedRepository(Generic[ModelT]):
         return list(result.scalars().all())
 
     async def count(self, **filters: Any) -> int:
-        stmt = select(func.count()).select_from(self.model).where(
-            self.model.workspace_id == self.workspace_id
+        stmt = (
+            select(func.count())
+            .select_from(self.model)
+            .where(self.model.workspace_id == self.workspace_id)
         )
         for key, value in filters.items():
             if value is not None:

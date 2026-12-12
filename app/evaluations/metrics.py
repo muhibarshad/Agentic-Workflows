@@ -23,8 +23,12 @@ def per_label(pairs: list[tuple]) -> dict[str, dict]:
         prec = tp[label] / (tp[label] + fp[label]) if tp[label] + fp[label] else 0.0
         rec = tp[label] / (tp[label] + fn[label]) if tp[label] + fn[label] else 0.0
         f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
-        out[label] = {"precision": round(prec, 4), "recall": round(rec, 4), "f1": round(f1, 4),
-                      "support": tp[label] + fn[label]}
+        out[label] = {
+            "precision": round(prec, 4),
+            "recall": round(rec, 4),
+            "f1": round(f1, 4),
+            "support": tp[label] + fn[label],
+        }
     return out
 
 
@@ -39,7 +43,13 @@ def binary_metrics(pairs: list[tuple[bool, bool]]) -> dict:
     fn = sum(1 for p, e in pairs if not p and e)
     prec = tp / (tp + fp) if tp + fp else 0.0
     rec = tp / (tp + fn) if tp + fn else 0.0
-    return {"accuracy": round((tp + tn) / len(pairs), 4) if pairs else 0.0,
-            "precision": round(prec, 4), "recall": round(rec, 4),
-            "false_positive_rate": round(fp / (fp + tn), 4) if fp + tn else 0.0,
-            "tp": tp, "tn": tn, "fp": fp, "fn": fn}
+    return {
+        "accuracy": round((tp + tn) / len(pairs), 4) if pairs else 0.0,
+        "precision": round(prec, 4),
+        "recall": round(rec, 4),
+        "false_positive_rate": round(fp / (fp + tn), 4) if fp + tn else 0.0,
+        "tp": tp,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+    }

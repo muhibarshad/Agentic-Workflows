@@ -15,13 +15,17 @@ async def kpis(ctx: WorkspaceCtx, db: DbSession):
     return await AnalyticsService(db, ctx.workspace_id).compute_kpis()
 
 
-@router.post("/report", summary="Compute KPIs, snapshot them, detect anomalies, summarize")
+@router.post(
+    "/report", summary="Compute KPIs, snapshot them, detect anomalies, summarize"
+)
 async def report(ctx: WorkspaceCtx, db: DbSession):
     return await AnalyticsService(db, ctx.workspace_id).report(persist=True)
 
 
 @router.get("/kpis/{name}/history")
-async def kpi_history(name: str, ctx: WorkspaceCtx, db: DbSession, limit: int = Query(60, le=365)):
+async def kpi_history(
+    name: str, ctx: WorkspaceCtx, db: DbSession, limit: int = Query(60, le=365)
+):
     return await AnalyticsService(db, ctx.workspace_id).kpi_history(name, limit)
 
 

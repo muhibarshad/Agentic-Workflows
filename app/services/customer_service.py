@@ -27,7 +27,9 @@ class CustomerService:
         self.customers = CustomerRepository(db, workspace_id)
 
     # ── segments ──
-    async def create_segment(self, data: SegmentCreate, commit: bool = True) -> CustomerSegment:
+    async def create_segment(
+        self, data: SegmentCreate, commit: bool = True
+    ) -> CustomerSegment:
         return await self.segments.create(commit=commit, **data.model_dump())
 
     async def get_segment(self, segment_id: UUID) -> CustomerSegment:
@@ -39,7 +41,9 @@ class CustomerService:
     async def list_segments(self, limit: int = 100, offset: int = 0):
         return await self.segments.list(limit=limit, offset=offset)
 
-    async def update_segment(self, segment_id: UUID, data: SegmentUpdate) -> CustomerSegment:
+    async def update_segment(
+        self, segment_id: UUID, data: SegmentUpdate
+    ) -> CustomerSegment:
         seg = await self.get_segment(segment_id)
         return await self.segments.update(seg, **data.model_dump(exclude_unset=True))
 
@@ -58,11 +62,17 @@ class CustomerService:
             raise NotFoundError("Customer not found")
         return c
 
-    async def list_customers(self, segment_id: UUID | None = None, limit: int = 100, offset: int = 0):
-        items = await self.customers.list(limit=limit, offset=offset, segment_id=segment_id)
+    async def list_customers(
+        self, segment_id: UUID | None = None, limit: int = 100, offset: int = 0
+    ):
+        items = await self.customers.list(
+            limit=limit, offset=offset, segment_id=segment_id
+        )
         return items, await self.customers.count(segment_id=segment_id)
 
-    async def update_customer(self, customer_id: UUID, data: CustomerUpdate) -> Customer:
+    async def update_customer(
+        self, customer_id: UUID, data: CustomerUpdate
+    ) -> Customer:
         c = await self.get_customer(customer_id)
         payload = data.model_dump(exclude_unset=True)
         if payload.get("segment_id"):

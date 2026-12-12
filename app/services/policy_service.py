@@ -26,7 +26,9 @@ class PolicyService:
 
     async def policies(self) -> dict:
         if self._policies is None:
-            profile = await BusinessRepository(self.db).get_by_workspace_id(self.workspace_id)
+            profile = await BusinessRepository(self.db).get_by_workspace_id(
+                self.workspace_id
+            )
             self._policies = effective_policies(profile.policies if profile else None)
         return self._policies
 
@@ -40,7 +42,11 @@ class PolicyService:
         persist: bool = True,
     ) -> PolicyEvaluation:
         evaluation = policy_engine.evaluate(
-            action, arguments, await self.policies(), agent=agent, trusted_agent=trusted_agent
+            action,
+            arguments,
+            await self.policies(),
+            agent=agent,
+            trusted_agent=trusted_agent,
         )
         if persist:
             await self.decisions.create(

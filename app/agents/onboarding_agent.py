@@ -29,14 +29,20 @@ def _has(value) -> bool:
 
 class OnboardingAgent(BaseAgent):
     name = "onboarding"
-    description = "Collects business info, identifies gaps, generates the operating blueprint."
+    description = (
+        "Collects business info, identifies gaps, generates the operating blueprint."
+    )
     department = "core"
-    allowed_tools = frozenset({"get_business_profile", "list_products", "get_customer_segments"})
+    allowed_tools = frozenset(
+        {"get_business_profile", "list_products", "get_customer_segments"}
+    )
 
     def step_status(self, context: AgentContext) -> dict[str, bool]:
         b = context.business
         return {
-            "identity": all(_has(b.get(k)) for k in ("business_name", "industry", "currency"))
+            "identity": all(
+                _has(b.get(k)) for k in ("business_name", "industry", "currency")
+            )
             and b.get("industry") != "other",
             "products": len(context.products) > 0,
             "customers": len(context.segments) > 0 or _has(b.get("target_market")),
@@ -72,7 +78,9 @@ class OnboardingAgent(BaseAgent):
             missing.append("brand_voice_guidelines")
         if "faq" not in kinds:
             missing.append("faq_document")
-        target_market = b.get("target_market") if isinstance(b.get("target_market"), dict) else {}
+        target_market = (
+            b.get("target_market") if isinstance(b.get("target_market"), dict) else {}
+        )
         if not _has(target_market.get("competitors")):
             missing.append("competitor_analysis")
         return missing
@@ -83,16 +91,26 @@ class OnboardingAgent(BaseAgent):
         blueprint = self.generate_blueprint(context, status, missing)
         return AgentResult(
             agent=self.name,
-            output={"steps": status, "missing_information": missing, "blueprint": blueprint},
+            output={
+                "steps": status,
+                "missing_information": missing,
+                "blueprint": blueprint,
+            },
             confidence=blueprint["readiness_score"] / 100,
         )
 
-    def generate_blueprint(self, context: AgentContext, status: dict, missing: list[str]) -> dict:
+    def generate_blueprint(
+        self, context: AgentContext, status: dict, missing: list[str]
+    ) -> dict:
         b = context.business
         industry = (b.get("industry") or "other").lower()
-        departments = INDUSTRY_DEPARTMENTS.get(industry, ["marketing", "sales", "support", "analytics"])
-        if context.products and "inventory" not in departments and any(
-            int(p.get("stock_quantity") or 0) > 0 for p in context.products
+        departments = INDUSTRY_DEPARTMENTS.get(
+            industry, ["marketing", "sales", "support", "analytics"]
+        )
+        if (
+            context.products
+            and "inventory" not in departments
+            and any(int(p.get("stock_quantity") or 0) > 0 for p in context.products)
         ):
             departments = [*departments, "inventory"]
 
@@ -101,7 +119,11 @@ class OnboardingAgent(BaseAgent):
         policies = b.get("policies") or {}
 
         recommended_agents = ["planner", "supervisor", "quality"]
-        recommended_agents += [d for d in departments if d in {"marketing", "sales", "support", "inventory", "analytics"}]
+        recommended_agents += [
+            d
+            for d in departments
+            if d in {"marketing", "sales", "support", "inventory", "analytics"}
+        ]
 
         workflows = []
         if context.products:
@@ -135,7 +157,9 @@ class OnboardingAgent(BaseAgent):
             kpis.append("revenue_vs_target")
 
         policy_list = [
-            {"name": k, "value": v} for k, v in policies.items() if v not in (None, "", [])
+            {"name": k, "value": v}
+            for k, v in policies.items()
+            if v not in (None, "", [])
         ]
         products = [
             {
@@ -148,8 +172,11 @@ class OnboardingAgent(BaseAgent):
             for p in context.products
         ]
         segments = [
-            {"name": s.get("name"), "geography": s.get("geography"),
-             "preferred_channels": s.get("preferred_channels", [])}
+            {
+                "name": s.get("name"),
+                "geography": s.get("geography"),
+                "preferred_channels": s.get("preferred_channels", []),
+            }
             for s in context.segments
         ]
         done = sum(1 for v in status.values() if v)
@@ -161,7 +188,9 @@ class OnboardingAgent(BaseAgent):
                 "name": b.get("business_name"),
                 "industry": industry,
                 "business_model": b.get("business_model"),
-                "location": ", ".join(x for x in [b.get("city"), b.get("country")] if x),
+                "location": ", ".join(
+                    x for x in [b.get("city"), b.get("country")] if x
+                ),
                 "currency": b.get("currency"),
             },
             "departments_enabled": departments,
@@ -171,8 +200,11 @@ class OnboardingAgent(BaseAgent):
             "recommended_agents": list(dict.fromkeys(recommended_agents)),
             "recommended_workflows": workflows,
             "required_integrations": [
-                i for i in required_integrations if not (integrations.get(i) or {}).get("enabled")
-            ] or required_integrations,
+                i
+                for i in required_integrations
+                if not (integrations.get(i) or {}).get("enabled")
+            ]
+            or required_integrations,
             "kpis": kpis,
             "missing_information": missing,
             "readiness_score": readiness,

@@ -32,12 +32,16 @@ class ProductService:
         self.repo = ProductRepository(db, workspace_id)
 
     async def _currency(self) -> str:
-        profile = await BusinessRepository(self.db).get_by_workspace_id(self.workspace_id)
+        profile = await BusinessRepository(self.db).get_by_workspace_id(
+            self.workspace_id
+        )
         return profile.currency if profile else "USD"
 
     async def create(self, data: ProductCreate, commit: bool = True) -> Product:
         payload = data.model_dump()
-        payload["sku"] = payload.get("sku") or generate_sku(data.name, await self.repo.count())
+        payload["sku"] = payload.get("sku") or generate_sku(
+            data.name, await self.repo.count()
+        )
         payload["currency"] = payload.get("currency") or await self._currency()
         if await self.repo.get_by(sku=payload["sku"]):
             raise DuplicateError(f"SKU '{payload['sku']}' already exists")
@@ -52,8 +56,13 @@ class ProductService:
             raise NotFoundError("Product not found")
         return product
 
-    async def list(self, query: str | None = None, active_only: bool = False,
-                   limit: int = 100, offset: int = 0) -> tuple[list[Product], int]:
+    async def list(
+        self,
+        query: str | None = None,
+        active_only: bool = False,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[Product], int]:
         items = await self.repo.search(query, active_only, limit, offset)
         return items, await self.repo.count()
 
@@ -73,20 +82,26 @@ class ProductService:
             )
         return await self.repo.update(product, stock_quantity=new_qty)
 
-    async def check_inventory(self, items: list[InventoryCheckItem]) -> InventoryCheckResponse:
+    async def check_inventory(
+        self, items: list[InventoryCheckItem]
+    ) -> InventoryCheckResponse:
         results: list[InventoryCheckResult] = []
         for item in items:
             product = await self.get(item.product_id)
             remaining = product.stock_quantity - item.quantity
-            results.append(InventoryCheckResult(
-                product_id=product.id,
-                name=product.name,
-                requested=item.quantity,
-                available=product.stock_quantity,
-                sufficient=remaining >= 0,
-                low_stock_after=remaining <= product.reorder_level,
-            ))
-        return InventoryCheckResponse(all_sufficient=all(r.sufficient for r in results), items=results)
+            results.append(
+                InventoryCheckResult(
+                    product_id=product.id,
+                    name=product.name,
+                    requested=item.quantity,
+                    available=product.stock_quantity,
+                    sufficient=remaining >= 0,
+                    low_stock_after=remaining <= product.reorder_level,
+                )
+            )
+        return InventoryCheckResponse(
+            all_sufficient=all(r.sufficient for r in results), items=results
+        )
 
     async def low_stock(self) -> list[Product]:
         products = await self.repo.search(active_only=True, limit=1000)

@@ -33,16 +33,24 @@ class CampaignService:
         return c
 
     async def list(self, status=None, limit=50, offset=0):
-        return await self.repo.list(limit=limit, offset=offset, status=status), await self.repo.count(status=status)
+        return await self.repo.list(
+            limit=limit, offset=offset, status=status
+        ), await self.repo.count(status=status)
 
     async def _draft(self, args: dict, agent: str = "user") -> ToolOutcome:
-        return await ToolExecutor(self.db, self.workspace_id).call(agent, "create_campaign_draft", args)
+        return await ToolExecutor(self.db, self.workspace_id).call(
+            agent, "create_campaign_draft", args
+        )
 
     async def create(self, data: CampaignCreate) -> ToolOutcome:
         return await self._draft(data.model_dump(mode="json"))
 
-    async def generate(self, req: CampaignGenerateRequest) -> tuple[ToolOutcome | None, dict, dict]:
-        context, _ = await ContextAssembler(self.db, self.workspace_id).assemble(include_memory=False)
+    async def generate(
+        self, req: CampaignGenerateRequest
+    ) -> tuple[ToolOutcome | None, dict, dict]:
+        context, _ = await ContextAssembler(self.db, self.workspace_id).assemble(
+            include_memory=False
+        )
         task = req.model_dump(mode="json")
         result = await MarketingAgent().run(task, context)
         campaign = result.output["campaign"]
@@ -50,13 +58,17 @@ class CampaignService:
         if not quality["passed"]:
             return None, result.output, quality
         outcome = await ToolExecutor(self.db, self.workspace_id).call(
-            "marketing", "create_campaign_draft", campaign)
+            "marketing", "create_campaign_draft", campaign
+        )
         return outcome, result.output, quality
 
     async def update(self, campaign_id: UUID, data: CampaignUpdate) -> Campaign:
         campaign = await self.get(campaign_id)
-        if campaign.status not in (CampaignStatus.DRAFT.value, CampaignStatus.PENDING_APPROVAL.value,
-                                   CampaignStatus.PAUSED.value):
+        if campaign.status not in (
+            CampaignStatus.DRAFT.value,
+            CampaignStatus.PENDING_APPROVAL.value,
+            CampaignStatus.PAUSED.value,
+        ):
             raise ConflictError(f"Cannot edit a campaign that is {campaign.status}")
         changes = data.model_dump(exclude_unset=True)
         campaign = await self.repo.update(campaign, **changes)
@@ -69,25 +81,37 @@ class CampaignService:
         count = 0
         for a in await repo.list(limit=500, action="publish_campaign"):
             if a.arguments.get("campaign_id") == str(campaign_id) and a.status in (
-                ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value):
+                ApprovalStatus.PENDING.value,
+                ApprovalStatus.APPROVED.value,
+            ):
                 a.status = ApprovalStatus.INVALIDATED.value
                 count += 1
         if count:
             await AuditService(self.db, self.workspace_id).record(
-                "approval.invalidated", resource_type="campaign", resource_id=str(campaign_id),
-                payload={"reason": "campaign arguments changed", "count": count}, commit=False)
+                "approval.invalidated",
+                resource_type="campaign",
+                resource_id=str(campaign_id),
+                payload={"reason": "campaign arguments changed", "count": count},
+                commit=False,
+            )
             campaign = await self.get(campaign_id)
             if campaign.status == CampaignStatus.PENDING_APPROVAL.value:
                 campaign.status = CampaignStatus.DRAFT.value
             await self.db.commit()
         return count
 
-    async def publish(self, campaign_id: UUID, approval_id: UUID | None = None) -> ToolOutcome:
+    async def publish(
+        self, campaign_id: UUID, approval_id: UUID | None = None
+    ) -> ToolOutcome:
         campaign = await self.get(campaign_id)
-        args = {"campaign_id": str(campaign.id), "budget": str(campaign.budget),
-                "discount_percent": str(campaign.discount_percent)}
+        args = {
+            "campaign_id": str(campaign.id),
+            "budget": str(campaign.budget),
+            "discount_percent": str(campaign.discount_percent),
+        }
         outcome = await ToolExecutor(self.db, self.workspace_id).call(
-            "user", "publish_campaign", args, approval_id=approval_id)
+            "user", "publish_campaign", args, approval_id=approval_id
+        )
         if outcome.status == "approval_required":
             campaign.status = CampaignStatus.PENDING_APPROVAL.value
             await self.db.commit()
@@ -98,10 +122,18 @@ class CampaignService:
         allowed = {
             CampaignStatus.PAUSED: {CampaignStatus.ACTIVE.value},
             CampaignStatus.ACTIVE: {CampaignStatus.PAUSED.value},
-            CampaignStatus.COMPLETED: {CampaignStatus.ACTIVE.value, CampaignStatus.PAUSED.value},
-            CampaignStatus.CANCELLED: {CampaignStatus.DRAFT.value, CampaignStatus.PENDING_APPROVAL.value,
-                                       CampaignStatus.PAUSED.value},
+            CampaignStatus.COMPLETED: {
+                CampaignStatus.ACTIVE.value,
+                CampaignStatus.PAUSED.value,
+            },
+            CampaignStatus.CANCELLED: {
+                CampaignStatus.DRAFT.value,
+                CampaignStatus.PENDING_APPROVAL.value,
+                CampaignStatus.PAUSED.value,
+            },
         }
         if campaign.status not in allowed.get(status, set()):
-            raise ConflictError(f"Cannot move campaign from {campaign.status} to {status.value}")
+            raise ConflictError(
+                f"Cannot move campaign from {campaign.status} to {status.value}"
+            )
         return await self.repo.update(campaign, status=status.value)

@@ -33,7 +33,9 @@ from app.utils.hashing import to_jsonable
 
 
 class OnboardingService:
-    def __init__(self, db: AsyncSession, workspace_id: UUID, actor_id: str | None = None):
+    def __init__(
+        self, db: AsyncSession, workspace_id: UUID, actor_id: str | None = None
+    ):
         self.db = db
         self.workspace_id = workspace_id
         self.actor_id = actor_id
@@ -85,9 +87,13 @@ class OnboardingService:
             for key in ("refund_policy", "shipping_policy", "communication_tone"):
                 if policies.get(key):
                     await memory.write(
-                        "business_profile", f"policy:{key}", str(policies[key]),
-                        SourceType.USER_INPUT, created_by=f"user:{self.actor_id}",
-                        business_approved=True, commit=False,
+                        "business_profile",
+                        f"policy:{key}",
+                        str(policies[key]),
+                        SourceType.USER_INPUT,
+                        created_by=f"user:{self.actor_id}",
+                        business_approved=True,
+                        commit=False,
                     )
             self._advance(profile, 4)
         elif step == "integrations":
@@ -102,8 +108,12 @@ class OnboardingService:
             raise NotFoundError(f"Unknown onboarding step '{step}'")
 
         await AuditService(self.db, self.workspace_id).record(
-            f"onboarding.step.{step}", actor_type="user", actor_id=self.actor_id,
-            resource_type="business_profile", resource_id=str(profile.id), commit=False,
+            f"onboarding.step.{step}",
+            actor_type="user",
+            actor_id=self.actor_id,
+            resource_type="business_profile",
+            resource_id=str(profile.id),
+            commit=False,
         )
         await self.db.commit()
         return await self.status()
@@ -111,7 +121,8 @@ class OnboardingService:
     async def status(self) -> OnboardingStatus:
         profile = await self._profile()
         context, _ = await ContextAssembler(self.db, self.workspace_id).assemble(
-            include_memory=False, token_budget=1_000_000)
+            include_memory=False, token_budget=1_000_000
+        )
         context = await self._with_knowledge_kinds(context)
         steps = self.agent.step_status(context)
         return OnboardingStatus(
@@ -122,24 +133,36 @@ class OnboardingService:
         )
 
     async def _with_knowledge_kinds(self, context):
-        sources = await KnowledgeSourceRepository(self.db, self.workspace_id).list(limit=500)
+        sources = await KnowledgeSourceRepository(self.db, self.workspace_id).list(
+            limit=500
+        )
         from dataclasses import replace
 
-        return replace(context, knowledge=[{"source_type": s.source_type, "title": s.title} for s in sources])
+        return replace(
+            context,
+            knowledge=[
+                {"source_type": s.source_type, "title": s.title} for s in sources
+            ],
+        )
 
     async def generate_blueprint(self) -> dict:
         profile = await self._profile()
         context, _ = await ContextAssembler(self.db, self.workspace_id).assemble(
-            include_memory=False, token_budget=1_000_000)
+            include_memory=False, token_budget=1_000_000
+        )
         context = await self._with_knowledge_kinds(context)
         result = await self.agent.run({}, context)
         blueprint = result.output["blueprint"]
         profile.blueprint = to_jsonable(blueprint)
         profile.onboarding_completed = all(result.output["steps"].values())
         await AuditService(self.db, self.workspace_id).record(
-            "onboarding.blueprint_generated", actor_type="agent", actor_id="onboarding",
-            resource_type="business_profile", resource_id=str(profile.id),
-            payload={"readiness_score": blueprint["readiness_score"]}, commit=False,
+            "onboarding.blueprint_generated",
+            actor_type="agent",
+            actor_id="onboarding",
+            resource_type="business_profile",
+            resource_id=str(profile.id),
+            payload={"readiness_score": blueprint["readiness_score"]},
+            commit=False,
         )
         await self.db.commit()
         return blueprint

@@ -76,29 +76,57 @@ class WriteDecision:
 def decide(request: MemoryWriteRequest) -> WriteDecision:
     category = request.category
     if category not in CATEGORY_TTL:
-        return WriteDecision(WriteAction.REJECT, f"Unknown memory category '{category}'", None)
+        return WriteDecision(
+            WriteAction.REJECT, f"Unknown memory category '{category}'", None
+        )
     if not request.content or not request.content.strip():
         return WriteDecision(WriteAction.REJECT, "Empty content", None)
     if detect_prompt_injection(request.content).is_injection:
-        return WriteDecision(WriteAction.REJECT, "Content looks like a prompt-injection payload", None)
+        return WriteDecision(
+            WriteAction.REJECT, "Content looks like a prompt-injection payload", None
+        )
     if request.confidence < 0.3:
         return WriteDecision(WriteAction.REJECT, "Confidence too low to persist", None)
 
     ttl = CATEGORY_TTL[category]
     if contains_pii(request.content):
         if not request.allow_sensitive:
-            return WriteDecision(WriteAction.REJECT,
-                                 "Sensitive data (PII) requires explicit permission", None, True)
-        return WriteDecision(WriteAction.STORE_ENCRYPTED,
-                             "Sensitive data stored encrypted with explicit permission", ttl, True)
+            return WriteDecision(
+                WriteAction.REJECT,
+                "Sensitive data (PII) requires explicit permission",
+                None,
+                True,
+            )
+        return WriteDecision(
+            WriteAction.STORE_ENCRYPTED,
+            "Sensitive data stored encrypted with explicit permission",
+            ttl,
+            True,
+        )
     if category == MemoryCategory.SESSION.value:
-        return WriteDecision(WriteAction.STORE_SHORT_TERM, "Temporary session fact", ttl)
-    if category == MemoryCategory.AGENT_EXPERIENCE.value and not request.business_approved:
-        return WriteDecision(WriteAction.STORE_PENDING_REVIEW,
-                             "Agent-learned pattern must be reviewed before use", ttl)
-    if category == MemoryCategory.BUSINESS_PROFILE.value and not request.business_approved:
-        return WriteDecision(WriteAction.STORE_PENDING_REVIEW,
-                             "Business facts need business approval to become long-term", ttl)
+        return WriteDecision(
+            WriteAction.STORE_SHORT_TERM, "Temporary session fact", ttl
+        )
+    if (
+        category == MemoryCategory.AGENT_EXPERIENCE.value
+        and not request.business_approved
+    ):
+        return WriteDecision(
+            WriteAction.STORE_PENDING_REVIEW,
+            "Agent-learned pattern must be reviewed before use",
+            ttl,
+        )
+    if (
+        category == MemoryCategory.BUSINESS_PROFILE.value
+        and not request.business_approved
+    ):
+        return WriteDecision(
+            WriteAction.STORE_PENDING_REVIEW,
+            "Business facts need business approval to become long-term",
+            ttl,
+        )
     if category == MemoryCategory.APPROVAL_HISTORY.value:
-        return WriteDecision(WriteAction.STORE_LONG_TERM, "Immutable approval history", None)
+        return WriteDecision(
+            WriteAction.STORE_LONG_TERM, "Immutable approval history", None
+        )
     return WriteDecision(WriteAction.STORE_LONG_TERM, "Stable fact", ttl)

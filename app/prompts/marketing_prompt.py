@@ -26,8 +26,16 @@ CHANNEL_TEMPLATES = {
 }
 
 CHANNEL_WEIGHTS = {
-    "instagram": 0.35, "facebook": 0.25, "tiktok": 0.2, "google": 0.25, "youtube": 0.2,
-    "whatsapp": 0.1, "email": 0.05, "sms": 0.05, "website": 0.05, "linkedin": 0.2,
+    "instagram": 0.35,
+    "facebook": 0.25,
+    "tiktok": 0.2,
+    "google": 0.25,
+    "youtube": 0.2,
+    "whatsapp": 0.1,
+    "email": 0.05,
+    "sms": 0.05,
+    "website": 0.05,
+    "linkedin": 0.2,
 }
 
 DEFAULT_CHANNELS_BY_INDUSTRY = {

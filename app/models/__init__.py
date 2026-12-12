@@ -42,6 +42,7 @@ __all__ = [
     "GoalStatus",
     "IngestionStatus",
     "KPIRecord",
+    "UsageRecord",
     "KnowledgeChunk",
     "KnowledgeSource",
     "Lead",

@@ -25,11 +25,23 @@ async def create_product(data: ProductCreate, ctx: WorkspaceCtx, db: DbSession):
 
 
 @router.get("", response_model=Page[ProductResponse])
-async def list_products(ctx: WorkspaceCtx, db: DbSession, q: str | None = None,
-                        active_only: bool = False, limit: int = Query(50, le=200), offset: int = 0):
-    items, total = await ProductService(db, ctx.workspace_id).list(q, active_only, limit, offset)
-    return Page(items=[ProductResponse.model_validate(i) for i in items], total=total,
-                limit=limit, offset=offset)
+async def list_products(
+    ctx: WorkspaceCtx,
+    db: DbSession,
+    q: str | None = None,
+    active_only: bool = False,
+    limit: int = Query(50, le=200),
+    offset: int = 0,
+):
+    items, total = await ProductService(db, ctx.workspace_id).list(
+        q, active_only, limit, offset
+    )
+    return Page(
+        items=[ProductResponse.model_validate(i) for i in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/low-stock", response_model=list[ProductResponse])
@@ -38,7 +50,9 @@ async def low_stock(ctx: WorkspaceCtx, db: DbSession):
 
 
 @router.post("/inventory/check", response_model=InventoryCheckResponse)
-async def check_inventory(data: InventoryCheckRequest, ctx: WorkspaceCtx, db: DbSession):
+async def check_inventory(
+    data: InventoryCheckRequest, ctx: WorkspaceCtx, db: DbSession
+):
     return await ProductService(db, ctx.workspace_id).check_inventory(data.items)
 
 
@@ -48,13 +62,19 @@ async def get_product(product_id: UUID, ctx: WorkspaceCtx, db: DbSession):
 
 
 @router.patch("/{product_id}", response_model=ProductResponse)
-async def update_product(product_id: UUID, data: ProductUpdate, ctx: WorkspaceCtx, db: DbSession):
+async def update_product(
+    product_id: UUID, data: ProductUpdate, ctx: WorkspaceCtx, db: DbSession
+):
     return await ProductService(db, ctx.workspace_id).update(product_id, data)
 
 
 @router.post("/{product_id}/stock", response_model=ProductResponse)
-async def adjust_stock(product_id: UUID, data: StockAdjustment, ctx: WorkspaceCtx, db: DbSession):
-    return await ProductService(db, ctx.workspace_id).adjust_stock(product_id, data.delta)
+async def adjust_stock(
+    product_id: UUID, data: StockAdjustment, ctx: WorkspaceCtx, db: DbSession
+):
+    return await ProductService(db, ctx.workspace_id).adjust_stock(
+        product_id, data.delta
+    )
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

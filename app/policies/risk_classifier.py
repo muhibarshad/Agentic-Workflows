@@ -34,7 +34,12 @@ class RiskLevel(str, enum.Enum):
         return self.rank > RiskLevel(other).rank
 
 
-_RANK = {RiskLevel.LOW: 0, RiskLevel.MEDIUM: 1, RiskLevel.HIGH: 2, RiskLevel.CRITICAL: 3}
+_RANK = {
+    RiskLevel.LOW: 0,
+    RiskLevel.MEDIUM: 1,
+    RiskLevel.HIGH: 2,
+    RiskLevel.CRITICAL: 3,
+}
 
 
 def classify_action(action: str, arguments: dict | None = None) -> RiskLevel:

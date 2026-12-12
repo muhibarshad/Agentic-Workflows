@@ -21,11 +21,17 @@ class MCPServerManager:
         out = []
         for name, server in self.servers.items():
             tools = server.tools()
-            out.append({
-                "name": name, "title": SERVERS[name]["title"], "status": "up" if tools else "degraded",
-                "transport": ["streamable-http", "stdio"], "endpoint": f"/mcp/{name.replace('_', '-')}",
-                "tools": len(tools), "uptime_seconds": round(time.time() - _started_at, 1),
-            })
+            out.append(
+                {
+                    "name": name,
+                    "title": SERVERS[name]["title"],
+                    "status": "up" if tools else "degraded",
+                    "transport": ["streamable-http", "stdio"],
+                    "endpoint": f"/mcp/{name.replace('_', '-')}",
+                    "tools": len(tools),
+                    "uptime_seconds": round(time.time() - _started_at, 1),
+                }
+            )
         return out
 
     def restart(self, name: str) -> dict:

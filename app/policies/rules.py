@@ -23,7 +23,13 @@ DEFAULT_POLICIES: dict = {
     "require_approval_for_crm": False,
     "require_approval_for_single_email": False,
     "auto_send_support_replies": True,
-    "forbidden_claims": ["guaranteed results", "100% cure", "miracle", "risk-free", "no side effects"],
+    "forbidden_claims": [
+        "guaranteed results",
+        "100% cure",
+        "miracle",
+        "risk-free",
+        "no side effects",
+    ],
     "communication_tone": "friendly",
     "bulk_recipient_threshold": 1,
 }
@@ -51,8 +57,14 @@ class RuleOutcome:
 class Rule(Protocol):
     name: str
 
-    def evaluate(self, action: str, args: dict, policies: dict, agent: str | None,
-                 trusted_agent: bool) -> RuleOutcome: ...
+    def evaluate(
+        self,
+        action: str,
+        args: dict,
+        policies: dict,
+        agent: str | None,
+        trusted_agent: bool,
+    ) -> RuleOutcome: ...
 
 
 def _num(value, default: float = 0.0) -> float:
@@ -87,14 +99,19 @@ class CampaignBudgetRule:
 
     def evaluate(self, action, args, policies, agent, trusted_agent):
         out = RuleOutcome(self.name)
-        if action not in {"create_campaign_draft", "publish_campaign"} or "budget" not in args:
+        if (
+            action not in {"create_campaign_draft", "publish_campaign"}
+            or "budget" not in args
+        ):
             return out
         budget = _num(args.get("budget"))
         threshold = _num(policies["campaign_budget_approval_threshold"])
         if action == "publish_campaign" and budget > threshold:
             out.escalate_to = RiskLevel.HIGH
             out.require_approval = True
-            out.reasons.append(f"Budget {budget:,.0f} exceeds approval threshold {threshold:,.0f}")
+            out.reasons.append(
+                f"Budget {budget:,.0f} exceeds approval threshold {threshold:,.0f}"
+            )
         return out
 
 
@@ -118,7 +135,9 @@ class BulkRecipientRule:
     def evaluate(self, action, args, policies, agent, trusted_agent):
         out = RuleOutcome(self.name)
         recipients = args.get("recipients")
-        if isinstance(recipients, list) and len(recipients) > int(policies["bulk_recipient_threshold"]):
+        if isinstance(recipients, list) and len(recipients) > int(
+            policies["bulk_recipient_threshold"]
+        ):
             out.require_approval = True
             out.escalate_to = RiskLevel.HIGH
             out.reasons.append(f"Message targets {len(recipients)} recipients (bulk)")
@@ -147,7 +166,9 @@ class ArgumentInjectionRule:
             result = detect_prompt_injection(text)
             if result.is_injection:
                 out.deny = True
-                out.reasons.append(f"Tool arguments contain prompt-injection ({', '.join(result.matched)})")
+                out.reasons.append(
+                    f"Tool arguments contain prompt-injection ({', '.join(result.matched)})"
+                )
                 break
         return out
 
@@ -163,7 +184,9 @@ class SandboxRule:
         out = RuleOutcome(self.name)
         if not trusted_agent and get_rule(action).risk > RiskLevel.LOW:
             out.deny = True
-            out.reasons.append(f"Untrusted agent '{agent}' is sandboxed to read-only actions")
+            out.reasons.append(
+                f"Untrusted agent '{agent}' is sandboxed to read-only actions"
+            )
         return out
 
 

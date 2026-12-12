@@ -81,9 +81,7 @@ class BusinessProfile(Base):
     website: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Step 3 — target market summary (segments live in customer_segments).
-    target_market: Mapped[dict] = mapped_column(
-        JSONType, nullable=False, default=dict
-    )
+    target_market: Mapped[dict] = mapped_column(JSONType, nullable=False, default=dict)
     # Step 4 — refund policy, discount limits, tone, approval thresholds.
     policies: Mapped[dict] = mapped_column(JSONType, nullable=False, default=dict)
     # Step 5 — email / CRM / e-commerce connectors (placeholders for now).

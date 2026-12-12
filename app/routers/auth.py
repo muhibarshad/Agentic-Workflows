@@ -30,7 +30,9 @@ async def signup(data: UserSignupRequest, db: DbSession) -> TokenResponse:
     response_model=TokenResponse,
     summary="Login and receive access token",
 )
-async def login(data: UserLoginRequest, request: Request, db: DbSession) -> TokenResponse:
+async def login(
+    data: UserLoginRequest, request: Request, db: DbSession
+) -> TokenResponse:
     # Brute-force protection: per-IP AND per-email sliding window.
     client_ip = request.client.host if request.client else "unknown"
     login_throttle.check(f"ip:{client_ip}", f"email:{data.email.lower()}")
@@ -58,6 +60,10 @@ async def refresh(data: RefreshRequest, db: DbSession) -> TokenResponse:
     return await AuthService(db).refresh(data.refresh_token)
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke a refresh-token family")
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke a refresh-token family",
+)
 async def logout(data: RefreshRequest, db: DbSession) -> None:
     await RefreshTokenService(db).revoke(data.refresh_token)

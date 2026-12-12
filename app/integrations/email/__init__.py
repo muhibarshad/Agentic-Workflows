@@ -19,9 +19,15 @@ class EmailAdapter(ABC):
     provider: str
 
     @abstractmethod
-    async def send(self, recipients: list[str], subject: str, body: str,
-                   idempotency_key: str, related_type: str | None = None,
-                   related_id: str | None = None) -> dict: ...
+    async def send(
+        self,
+        recipients: list[str],
+        subject: str,
+        body: str,
+        idempotency_key: str,
+        related_type: str | None = None,
+        related_id: str | None = None,
+    ) -> dict: ...
 
 
 class SimulatedEmailAdapter(EmailAdapter):
@@ -31,18 +37,40 @@ class SimulatedEmailAdapter(EmailAdapter):
         self.repo = OutboundMessageRepository(db, workspace_id)
         self.channel = channel
 
-    async def send(self, recipients, subject, body, idempotency_key,
-                   related_type=None, related_id=None):
+    async def send(
+        self,
+        recipients,
+        subject,
+        body,
+        idempotency_key,
+        related_type=None,
+        related_id=None,
+    ):
         existing = await self.repo.get_by(idempotency_key=idempotency_key)
         if existing:
-            return {"message_id": str(existing.id), "status": existing.status, "deduplicated": True}
+            return {
+                "message_id": str(existing.id),
+                "status": existing.status,
+                "deduplicated": True,
+            }
         msg = await self.repo.create(
-            commit=False, channel=self.channel, provider=self.provider, recipients=recipients,
-            subject=subject, body=body, status="sent", related_type=related_type,
-            related_id=related_id, idempotency_key=idempotency_key,
+            commit=False,
+            channel=self.channel,
+            provider=self.provider,
+            recipients=recipients,
+            subject=subject,
+            body=body,
+            status="sent",
+            related_type=related_type,
+            related_id=related_id,
+            idempotency_key=idempotency_key,
         )
-        return {"message_id": str(msg.id), "status": "sent", "recipients": len(recipients),
-                "deduplicated": False}
+        return {
+            "message_id": str(msg.id),
+            "status": "sent",
+            "recipients": len(recipients),
+            "deduplicated": False,
+        }
 
 
 class SMTPEmailAdapter(EmailAdapter):  # pragma: no cover - placeholder
@@ -52,7 +80,9 @@ class SMTPEmailAdapter(EmailAdapter):  # pragma: no cover - placeholder
         raise ExternalServiceError("SMTP adapter is not configured (offline mode)")
 
 
-def get_email_adapter(db: AsyncSession, workspace_id: UUID, integrations: dict | None = None) -> EmailAdapter:
+def get_email_adapter(
+    db: AsyncSession, workspace_id: UUID, integrations: dict | None = None
+) -> EmailAdapter:
     provider = ((integrations or {}).get("email") or {}).get("provider", "simulated")
     if provider == "smtp":
         return SMTPEmailAdapter()

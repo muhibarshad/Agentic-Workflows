@@ -12,7 +12,9 @@ class WorkflowRunRequest(BaseModel):
 
 
 class ResumeRequest(BaseModel):
-    resume: dict | None = Field(None, description="Answers (waiting_input) or approval decision")
+    resume: dict | None = Field(
+        None, description="Answers (waiting_input) or approval decision"
+    )
 
 
 class WorkflowRunResponse(BaseModel):

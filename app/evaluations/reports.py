@@ -14,13 +14,17 @@ def render_html(report: dict) -> str:
     for suite, res in report["suites"].items():
         for metric, check in res["targets"].items():
             color = "#15803d" if check["passed"] else "#b91c1c"
-            rows.append(f"<tr><td>{html.escape(suite)}</td><td>{html.escape(metric)}</td>"
-                        f"<td>{check['value']}</td><td>{check['target']}</td>"
-                        f"<td style='color:{color};font-weight:600'>{'PASS' if check['passed'] else 'FAIL'}</td></tr>")
+            rows.append(
+                f"<tr><td>{html.escape(suite)}</td><td>{html.escape(metric)}</td>"
+                f"<td>{check['value']}</td><td>{check['target']}</td>"
+                f"<td style='color:{color};font-weight:600'>{'PASS' if check['passed'] else 'FAIL'}</td></tr>"
+            )
     failures = []
     for suite, res in report["suites"].items():
         for f in res["metrics"].get("failures", [])[:20]:
-            failures.append(f"<li><b>{html.escape(suite)}</b>: <code>{html.escape(json.dumps(f, default=str))[:400]}</code></li>")
+            failures.append(
+                f"<li><b>{html.escape(suite)}</b>: <code>{html.escape(json.dumps(f, default=str))[:400]}</code></li>"
+            )
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>AetherOS evaluation report</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#111}}
 table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #e5e7eb;padding:.5rem;text-align:left}}

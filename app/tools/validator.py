@@ -27,5 +27,7 @@ def validate_arguments(spec: ToolSpec, arguments: dict | None) -> tuple[object, 
         details = "; ".join(
             f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()
         )
-        raise ValidationError(f"Invalid arguments for '{spec.name}': {details}") from exc
+        raise ValidationError(
+            f"Invalid arguments for '{spec.name}': {details}"
+        ) from exc
     return model, model.model_dump(mode="json", exclude_none=True)

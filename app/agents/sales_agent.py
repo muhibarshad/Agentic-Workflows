@@ -26,11 +26,24 @@ def enrich_lead(lead: dict) -> dict:
     phone = (lead.get("phone") or "").replace(" ", "")
     enrichment = {
         "email_domain": domain,
-        "lead_type": "individual" if (not domain or domain in FREE_EMAIL_DOMAINS) else "business",
-        "company_guess": lead.get("company") or (domain.split(".")[0].title() if domain and domain not in FREE_EMAIL_DOMAINS else None),
-        "country_guess": "Pakistan" if phone.startswith(("+92", "0092", "03")) else
-                         "UAE" if phone.startswith(("+971", "00971")) else
-                         "India" if phone.startswith("+91") else None,
+        "lead_type": (
+            "individual" if (not domain or domain in FREE_EMAIL_DOMAINS) else "business"
+        ),
+        "company_guess": lead.get("company")
+        or (
+            domain.split(".")[0].title()
+            if domain and domain not in FREE_EMAIL_DOMAINS
+            else None
+        ),
+        "country_guess": (
+            "Pakistan"
+            if phone.startswith(("+92", "0092", "03"))
+            else (
+                "UAE"
+                if phone.startswith(("+971", "00971"))
+                else "India" if phone.startswith("+91") else None
+            )
+        ),
         "contactable": bool(email or phone),
     }
     return enrichment
@@ -90,7 +103,13 @@ def score_lead(lead: dict, avg_price: float = 0.0) -> dict:
     return {
         "score": total,
         "qualification": qualification,
-        "breakdown": {"budget": b, "authority": a, "need": n, "timeline": t, "engagement": e},
+        "breakdown": {
+            "budget": b,
+            "authority": a,
+            "need": n,
+            "timeline": t,
+            "engagement": e,
+        },
     }
 
 
@@ -101,17 +120,30 @@ def route_lead(score: int, qualification: str) -> dict:
         return {"route": "sales_agent", "status": "qualified", "escalate": False}
     if qualification == "warm":
         return {"route": "nurture_campaign", "status": "nurturing", "escalate": False}
-    return {"route": "archive", "status": "archived" if qualification == "unqualified" else "nurturing",
-            "escalate": False}
+    return {
+        "route": "archive",
+        "status": "archived" if qualification == "unqualified" else "nurturing",
+        "escalate": False,
+    }
 
 
 class SalesAgent(BaseAgent):
     name = "sales"
-    description = "Lead enrichment, BANT qualification, scoring, routing and follow-ups."
+    description = (
+        "Lead enrichment, BANT qualification, scoring, routing and follow-ups."
+    )
     department = "sales"
-    allowed_tools = frozenset({"list_leads", "create_lead", "update_crm_lead",
-                               "create_followup_task", "send_email", "list_products",
-                               "get_customer_segments"})
+    allowed_tools = frozenset(
+        {
+            "list_leads",
+            "create_lead",
+            "update_crm_lead",
+            "create_followup_task",
+            "send_email",
+            "list_products",
+            "get_customer_segments",
+        }
+    )
 
     def avg_price(self, context) -> float:
         prices = [float(p.get("price") or 0) for p in context.products]
@@ -127,42 +159,104 @@ class SalesAgent(BaseAgent):
         scored = score_lead(lead, self.avg_price(context))
         routing = route_lead(scored["score"], scored["qualification"])
         name = (lead.get("full_name") or "there").split()[0]
-        followup = Template(FOLLOWUP_TEMPLATES.get(scored["qualification"], FOLLOWUP_TEMPLATES["cold"])).safe_substitute(
-            name=name, business=context.business_name, need=lead.get("need") or "your request")
+        followup = Template(
+            FOLLOWUP_TEMPLATES.get(scored["qualification"], FOLLOWUP_TEMPLATES["cold"])
+        ).safe_substitute(
+            name=name,
+            business=context.business_name,
+            need=lead.get("need") or "your request",
+        )
         actions = []
         if lead.get("id"):
-            actions.append(self.propose("update_crm_lead", {
-                "lead_id": lead["id"], "status": routing["status"],
-                "qualification": scored["qualification"], "score": scored["score"],
-                "score_breakdown": scored["breakdown"], "enrichment": enrichment,
-                "assigned_to": "human_sales_rep" if routing["escalate"] else routing["route"],
-            }, "Persist BANT score + routing"))
+            actions.append(
+                self.propose(
+                    "update_crm_lead",
+                    {
+                        "lead_id": lead["id"],
+                        "status": routing["status"],
+                        "qualification": scored["qualification"],
+                        "score": scored["score"],
+                        "score_breakdown": scored["breakdown"],
+                        "enrichment": enrichment,
+                        "assigned_to": (
+                            "human_sales_rep"
+                            if routing["escalate"]
+                            else routing["route"]
+                        ),
+                    },
+                    "Persist BANT score + routing",
+                )
+            )
             if scored["qualification"] in ("hot", "warm"):
-                actions.append(self.propose("create_followup_task", {
-                    "lead_id": lead["id"],
-                    "title": f"Follow up with {lead.get('full_name')} ({scored['qualification']})",
-                    "channel": "phone" if scored["qualification"] == "hot" else "email",
-                    "message": followup,
-                    "due_in_days": 0 if scored["qualification"] == "hot" else 2,
-                }, "Timely follow-up"))
-            if scored["qualification"] == "hot" and lead.get("email") and not routing["escalate"]:
-                actions.append(self.propose("send_email", {
-                    "to": lead["email"], "subject": f"Thanks for your interest in {context.business_name}",
-                    "body": followup, "related_type": "lead", "related_id": lead["id"],
-                }, "Immediate personal response to a hot lead"))
-        return AgentResult(agent=self.name, output={
-            "enrichment": enrichment, **scored, **routing, "followup_message": followup,
-        }, actions=actions)
+                actions.append(
+                    self.propose(
+                        "create_followup_task",
+                        {
+                            "lead_id": lead["id"],
+                            "title": f"Follow up with {lead.get('full_name')} ({scored['qualification']})",
+                            "channel": (
+                                "phone" if scored["qualification"] == "hot" else "email"
+                            ),
+                            "message": followup,
+                            "due_in_days": 0 if scored["qualification"] == "hot" else 2,
+                        },
+                        "Timely follow-up",
+                    )
+                )
+            if (
+                scored["qualification"] == "hot"
+                and lead.get("email")
+                and not routing["escalate"]
+            ):
+                actions.append(
+                    self.propose(
+                        "send_email",
+                        {
+                            "to": lead["email"],
+                            "subject": f"Thanks for your interest in {context.business_name}",
+                            "body": followup,
+                            "related_type": "lead",
+                            "related_id": lead["id"],
+                        },
+                        "Immediate personal response to a hot lead",
+                    )
+                )
+        return AgentResult(
+            agent=self.name,
+            output={
+                "enrichment": enrichment,
+                **scored,
+                **routing,
+                "followup_message": followup,
+            },
+            actions=actions,
+        )
 
     def sell_support(self, task, context) -> AgentResult:
         marketing = task.get("marketing") or {}
         campaign = marketing.get("campaign") or {}
         title = f"Respond to inquiries from '{campaign.get('name', 'campaign')}' within 1 hour"
-        actions = [self.propose("create_followup_task", {
-            "title": title[:255], "channel": "whatsapp",
-            "message": "Reply to every campaign inquiry and log it as a lead.", "due_in_days": 1,
-        }, "Lead capture readiness for the campaign")]
-        return AgentResult(agent=self.name, output={
-            "lead_capture": {"channels": marketing.get("channels", []), "sla_minutes": 60},
-            "qualification_model": "BANT", "escalation_threshold": ESCALATION_SCORE,
-        }, actions=actions)
+        actions = [
+            self.propose(
+                "create_followup_task",
+                {
+                    "title": title[:255],
+                    "channel": "whatsapp",
+                    "message": "Reply to every campaign inquiry and log it as a lead.",
+                    "due_in_days": 1,
+                },
+                "Lead capture readiness for the campaign",
+            )
+        ]
+        return AgentResult(
+            agent=self.name,
+            output={
+                "lead_capture": {
+                    "channels": marketing.get("channels", []),
+                    "sla_minutes": 60,
+                },
+                "qualification_model": "BANT",
+                "escalation_threshold": ESCALATION_SCORE,
+            },
+            actions=actions,
+        )

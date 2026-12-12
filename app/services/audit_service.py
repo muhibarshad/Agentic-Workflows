@@ -20,18 +20,27 @@ from app.utils.sanitizers import redact_obj
 GENESIS_HASH = "0" * 64
 
 
-def _event_digest(prev_hash: str, sequence: int, actor_type: str, actor_id: str | None,
-                  event_type: str, resource_type: str | None, resource_id: str | None,
-                  payload: dict) -> str:
-    body = canonical_json({
-        "seq": sequence,
-        "actor_type": actor_type,
-        "actor_id": actor_id,
-        "event_type": event_type,
-        "resource_type": resource_type,
-        "resource_id": resource_id,
-        "payload": payload,
-    })
+def _event_digest(
+    prev_hash: str,
+    sequence: int,
+    actor_type: str,
+    actor_id: str | None,
+    event_type: str,
+    resource_type: str | None,
+    resource_id: str | None,
+    payload: dict,
+) -> str:
+    body = canonical_json(
+        {
+            "seq": sequence,
+            "actor_type": actor_type,
+            "actor_id": actor_id,
+            "event_type": event_type,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "payload": payload,
+        }
+    )
     return sha256_hex(prev_hash + body)
 
 
@@ -56,8 +65,16 @@ class AuditService:
         prev_hash = last.hash if last else GENESIS_HASH
         actor_id = str(actor_id) if actor_id is not None else None
         resource_id = str(resource_id) if resource_id is not None else None
-        digest = _event_digest(prev_hash, sequence, actor_type, actor_id, event_type,
-                               resource_type, resource_id, payload)
+        digest = _event_digest(
+            prev_hash,
+            sequence,
+            actor_type,
+            actor_id,
+            event_type,
+            resource_type,
+            resource_id,
+            payload,
+        )
         return await self.repo.create(
             commit=commit,
             sequence=sequence,
@@ -71,17 +88,39 @@ class AuditService:
             hash=digest,
         )
 
-    async def list(self, limit: int = 100, offset: int = 0, event_type: str | None = None):
-        return await self.repo.list(limit=limit, offset=offset,
-                                    order_by=AuditEvent.sequence.desc(), event_type=event_type)
+    async def list(
+        self, limit: int = 100, offset: int = 0, event_type: str | None = None
+    ):
+        return await self.repo.list(
+            limit=limit,
+            offset=offset,
+            order_by=AuditEvent.sequence.desc(),
+            event_type=event_type,
+        )
 
     async def verify_chain(self) -> dict:
         prev = GENESIS_HASH
         events = await self.repo.ordered()
         for index, ev in enumerate(events, start=1):
-            expected = _event_digest(prev, ev.sequence, ev.actor_type, ev.actor_id, ev.event_type,
-                                     ev.resource_type, ev.resource_id, ev.payload)
+            expected = _event_digest(
+                prev,
+                ev.sequence,
+                ev.actor_type,
+                ev.actor_id,
+                ev.event_type,
+                ev.resource_type,
+                ev.resource_id,
+                ev.payload,
+            )
             if ev.sequence != index or ev.prev_hash != prev or ev.hash != expected:
-                return {"valid": False, "events_checked": index, "broken_at_sequence": ev.sequence}
+                return {
+                    "valid": False,
+                    "events_checked": index,
+                    "broken_at_sequence": ev.sequence,
+                }
             prev = ev.hash
-        return {"valid": True, "events_checked": len(events), "broken_at_sequence": None}
+        return {
+            "valid": True,
+            "events_checked": len(events),
+            "broken_at_sequence": None,
+        }

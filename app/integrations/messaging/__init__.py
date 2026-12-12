@@ -16,5 +16,7 @@ class SimulatedMessagingAdapter(SimulatedEmailAdapter):
         super().__init__(db, workspace_id, channel=channel)
 
 
-def get_messaging_adapter(db: AsyncSession, workspace_id: UUID, channel: str = "whatsapp"):
+def get_messaging_adapter(
+    db: AsyncSession, workspace_id: UUID, channel: str = "whatsapp"
+):
     return SimulatedMessagingAdapter(db, workspace_id, channel)

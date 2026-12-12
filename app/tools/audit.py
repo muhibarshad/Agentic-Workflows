@@ -43,10 +43,16 @@ async def record_tool_call(
         latency_ms=round(latency_ms, 3),
     )
     await AuditService(db, workspace_id).record(
-        f"tool.{status}", actor_type="agent" if agent != "user" else "user", actor_id=agent,
-        resource_type="tool", resource_id=tool_name,
-        payload={"arguments": arguments, "error": error,
-                 "workflow_run_id": str(workflow_run_id) if workflow_run_id else None},
+        f"tool.{status}",
+        actor_type="agent" if agent != "user" else "user",
+        actor_id=agent,
+        resource_type="tool",
+        resource_id=tool_name,
+        payload={
+            "arguments": arguments,
+            "error": error,
+            "workflow_run_id": str(workflow_run_id) if workflow_run_id else None,
+        },
         commit=False,
     )
     return call

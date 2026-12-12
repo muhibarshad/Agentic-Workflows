@@ -17,8 +17,11 @@ HUMAN_PRINCIPALS = {"user"}
 SCOPE_TO_CATEGORIES = {
     "tools:read": {ToolCategory.READ_ONLY},
     "tools:write": {ToolCategory.READ_ONLY, ToolCategory.WRITE_REVIEW},
-    "tools:execute": {ToolCategory.READ_ONLY, ToolCategory.WRITE_REVIEW,
-                      ToolCategory.EXTERNAL_SIDE_EFFECT},
+    "tools:execute": {
+        ToolCategory.READ_ONLY,
+        ToolCategory.WRITE_REVIEW,
+        ToolCategory.EXTERNAL_SIDE_EFFECT,
+    },
 }
 
 
@@ -42,6 +45,10 @@ def is_allowed(principal: str, tool_name: str, scopes: list[str] | None = None) 
     return tool_name in agent_permissions().get(principal, frozenset())
 
 
-def check_permission(principal: str, tool_name: str, scopes: list[str] | None = None) -> None:
+def check_permission(
+    principal: str, tool_name: str, scopes: list[str] | None = None
+) -> None:
     if not is_allowed(principal, tool_name, scopes):
-        raise PermissionDeniedError(f"'{principal}' is not permitted to call tool '{tool_name}'")
+        raise PermissionDeniedError(
+            f"'{principal}' is not permitted to call tool '{tool_name}'"
+        )

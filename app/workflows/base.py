@@ -25,8 +25,15 @@ class DBCheckpointer:
         self.repo = WorkflowCheckpointRepository(db, workspace_id)
 
     async def save(self, run_id, sequence, node, next_node, status, state):
-        await self.repo.create(commit=True, run_id=run_id, sequence=sequence, node=node,
-                               next_node=next_node, status=status, state=state)
+        await self.repo.create(
+            commit=True,
+            run_id=run_id,
+            sequence=sequence,
+            node=node,
+            next_node=next_node,
+            status=status,
+            state=state,
+        )
 
     async def latest(self, run_id) -> Checkpoint | None:
         cp = await self.repo.latest(run_id)
@@ -50,10 +57,13 @@ class WorkflowDefinition:
 WORKFLOW_REGISTRY: dict[str, WorkflowDefinition] = {}
 
 
-def register_workflow(name: str, version: str, description: str, input_schema: dict | None = None):
+def register_workflow(
+    name: str, version: str, description: str, input_schema: dict | None = None
+):
     def decorator(builder: Callable[[], StateGraph]):
-        WORKFLOW_REGISTRY[name] = WorkflowDefinition(name, version, description, builder,
-                                                     input_schema or {})
+        WORKFLOW_REGISTRY[name] = WorkflowDefinition(
+            name, version, description, builder, input_schema or {}
+        )
         return builder
 
     return decorator
@@ -109,16 +119,29 @@ async def execute_actions(state: dict, rt: NodeRuntime, key: str = "actions") ->
         action = actions[cursor]
         approval_id = None
         if pending and pending.get("index") == cursor:
-            decision = (resume or {}).get("status") if isinstance(resume, dict) else None
+            decision = (
+                (resume or {}).get("status") if isinstance(resume, dict) else None
+            )
             if decision is None:
-                raise Interrupt("approval", {"approval_id": pending["approval_id"],
-                                             "tool": pending["tool"]},
-                                {f"{key}_results": results, f"{key}_cursor": cursor,
-                                 "pending_approval": pending})
+                raise Interrupt(
+                    "approval",
+                    {"approval_id": pending["approval_id"], "tool": pending["tool"]},
+                    {
+                        f"{key}_results": results,
+                        f"{key}_cursor": cursor,
+                        "pending_approval": pending,
+                    },
+                )
             if decision != "approved":
-                results.append({"tool": action["tool"], "status": f"{decision}_by_human",
-                                "approval_id": pending["approval_id"], "result": None,
-                                "arguments": action.get("arguments", {})})
+                results.append(
+                    {
+                        "tool": action["tool"],
+                        "status": f"{decision}_by_human",
+                        "approval_id": pending["approval_id"],
+                        "result": None,
+                        "arguments": action.get("arguments", {}),
+                    }
+                )
                 cursor += 1
                 pending, resume = None, None
                 continue
@@ -126,26 +149,53 @@ async def execute_actions(state: dict, rt: NodeRuntime, key: str = "actions") ->
         if action.get("skip_if_missing_ref"):
             resolved = _resolve_refs(action.get("arguments", {}), results)
             if any(v is None for v in resolved.values()):
-                results.append({"tool": action["tool"], "status": "skipped",
-                                "error": "dependency produced no value", "result": None,
-                                "arguments": {}})
+                results.append(
+                    {
+                        "tool": action["tool"],
+                        "status": "skipped",
+                        "error": "dependency produced no value",
+                        "result": None,
+                        "arguments": {},
+                    }
+                )
                 cursor += 1
                 continue
         arguments = _resolve_refs(action.get("arguments", {}), results)
         outcome = await rt.tools.call(
-            action["agent"], action["tool"], arguments, approval_id=approval_id,
-            reason=action.get("rationale"), require_approval=action.get("require_approval", False),
+            action["agent"],
+            action["tool"],
+            arguments,
+            approval_id=approval_id,
+            reason=action.get("rationale"),
+            require_approval=action.get("require_approval", False),
         )
         if outcome.status == "approval_required":
-            pending = {"approval_id": outcome.approval_id, "index": cursor, "tool": action["tool"],
-                       "risk_level": outcome.policy.get("risk_level")}
-            raise Interrupt("approval", {"approval_id": outcome.approval_id, "tool": action["tool"],
-                                         "risk_level": outcome.policy.get("risk_level"),
-                                         "reasons": outcome.policy.get("reasons", [])},
-                            {f"{key}_results": results, f"{key}_cursor": cursor,
-                             "pending_approval": pending})
+            pending = {
+                "approval_id": outcome.approval_id,
+                "index": cursor,
+                "tool": action["tool"],
+                "risk_level": outcome.policy.get("risk_level"),
+            }
+            raise Interrupt(
+                "approval",
+                {
+                    "approval_id": outcome.approval_id,
+                    "tool": action["tool"],
+                    "risk_level": outcome.policy.get("risk_level"),
+                    "reasons": outcome.policy.get("reasons", []),
+                },
+                {
+                    f"{key}_results": results,
+                    f"{key}_cursor": cursor,
+                    "pending_approval": pending,
+                },
+            )
         results.append(outcome.to_dict())
         cursor += 1
         pending, resume = None, None
         rt.resume = None
-    return {f"{key}_results": results, f"{key}_cursor": cursor, "pending_approval": None}
+    return {
+        f"{key}_results": results,
+        f"{key}_cursor": cursor,
+        "pending_approval": None,
+    }

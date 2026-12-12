@@ -98,10 +98,14 @@ class BaseAgent(ABC):
     @abstractmethod
     async def run(self, task: dict[str, Any], context: AgentContext) -> AgentResult: ...
 
-    def propose(self, tool: str, arguments: dict, rationale: str = "") -> ProposedAction:
+    def propose(
+        self, tool: str, arguments: dict, rationale: str = ""
+    ) -> ProposedAction:
         if tool not in self.allowed_tools:
             raise PermissionError(f"Agent '{self.name}' may not propose tool '{tool}'")
-        return ProposedAction(tool=tool, arguments=arguments, agent=self.name, rationale=rationale)
+        return ProposedAction(
+            tool=tool, arguments=arguments, agent=self.name, rationale=rationale
+        )
 
     def describe(self) -> dict:
         return {

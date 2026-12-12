@@ -28,19 +28,30 @@ class SupervisorAgent(BaseAgent):
     department = "core"
     allowed_tools = frozenset({"get_business_profile"})
 
-    def __init__(self, agents: dict[str, BaseAgent] | None = None, timeout: float | None = None, **kw):
+    def __init__(
+        self,
+        agents: dict[str, BaseAgent] | None = None,
+        timeout: float | None = None,
+        **kw,
+    ):
         super().__init__(**kw)
         self.agents = agents or {
-            "inventory": InventoryAgent(), "marketing": MarketingAgent(), "sales": SalesAgent(),
+            "inventory": InventoryAgent(),
+            "marketing": MarketingAgent(),
+            "sales": SalesAgent(),
         }
         self.timeout = timeout or settings.agent_timeout_seconds
 
-    async def _safe_run(self, name: str, task: dict, context: AgentContext) -> AgentResult:
+    async def _safe_run(
+        self, name: str, task: dict, context: AgentContext
+    ) -> AgentResult:
         agent = self.agents.get(name)
         if agent is None:
             return AgentResult(agent=name, success=False, error="agent_not_registered")
         try:
-            return await asyncio.wait_for(agent.run(task, context), timeout=self.timeout)
+            return await asyncio.wait_for(
+                agent.run(task, context), timeout=self.timeout
+            )
         except asyncio.TimeoutError:
             logger.warning(f"Agent {name} timed out after {self.timeout}s")
             return self.handle_failure(name, "timeout")
@@ -49,10 +60,17 @@ class SupervisorAgent(BaseAgent):
             return self.handle_failure(name, f"{type(exc).__name__}: {exc}")
 
     def handle_failure(self, name: str, error: str) -> AgentResult:
-        return AgentResult(agent=name, success=False, error=error, confidence=0.0,
-                           notes=[f"{name} failed — continuing with degraded results"])
+        return AgentResult(
+            agent=name,
+            success=False,
+            error=error,
+            confidence=0.0,
+            notes=[f"{name} failed — continuing with degraded results"],
+        )
 
-    def detect_conflicts(self, results: dict[str, AgentResult], context: AgentContext) -> list[dict]:
+    def detect_conflicts(
+        self, results: dict[str, AgentResult], context: AgentContext
+    ) -> list[dict]:
         conflicts = []
         marketing = results.get("marketing")
         inventory = results.get("inventory")
@@ -62,22 +80,38 @@ class SupervisorAgent(BaseAgent):
             limit = float(context.policies.get("max_discount_percent", 20))
             hard = float(context.policies.get("hard_max_discount_percent", 60))
             if disc > hard:
-                conflicts.append({"type": "discount_above_hard_cap", "value": disc, "limit": hard})
+                conflicts.append(
+                    {"type": "discount_above_hard_cap", "value": disc, "limit": hard}
+                )
             elif disc > limit:
-                conflicts.append({"type": "discount_above_policy", "value": disc, "limit": limit})
+                conflicts.append(
+                    {"type": "discount_above_policy", "value": disc, "limit": limit}
+                )
             if inventory and inventory.success:
                 sellable = set(inventory.output.get("sellable_product_ids", []))
                 promoted = set(campaign.get("product_ids", []))
                 oos = promoted - sellable
                 if oos:
-                    conflicts.append({"type": "promoting_out_of_stock", "product_ids": sorted(oos)})
+                    conflicts.append(
+                        {"type": "promoting_out_of_stock", "product_ids": sorted(oos)}
+                    )
                 min_margin = inventory.output.get("min_margin_percent", 100)
                 if disc and min_margin - disc < 5:
-                    conflicts.append({"type": "margin_erosion", "discount": disc, "min_margin": min_margin})
+                    conflicts.append(
+                        {
+                            "type": "margin_erosion",
+                            "discount": disc,
+                            "min_margin": min_margin,
+                        }
+                    )
         return conflicts
 
-    def resolve_conflicts(self, conflicts: list[dict], results: dict[str, AgentResult],
-                          context: AgentContext) -> list[dict]:
+    def resolve_conflicts(
+        self,
+        conflicts: list[dict],
+        results: dict[str, AgentResult],
+        context: AgentContext,
+    ) -> list[dict]:
         resolutions = []
         marketing = results.get("marketing")
         if not marketing:
@@ -86,18 +120,39 @@ class SupervisorAgent(BaseAgent):
         for c in conflicts:
             if c["type"] == "discount_above_hard_cap":
                 campaign["discount_percent"] = c["limit"]
-                resolutions.append({**c, "resolution": f"Clamped discount to hard cap {c['limit']}%"})
+                resolutions.append(
+                    {**c, "resolution": f"Clamped discount to hard cap {c['limit']}%"}
+                )
             elif c["type"] == "discount_above_policy":
-                resolutions.append({**c, "resolution": "Kept requested discount; approval will be required"})
+                resolutions.append(
+                    {
+                        **c,
+                        "resolution": "Kept requested discount; approval will be required",
+                    }
+                )
             elif c["type"] == "promoting_out_of_stock":
-                campaign["product_ids"] = [p for p in campaign.get("product_ids", []) if p not in c["product_ids"]]
-                resolutions.append({**c, "resolution": "Removed out-of-stock products from the campaign"})
+                campaign["product_ids"] = [
+                    p
+                    for p in campaign.get("product_ids", [])
+                    if p not in c["product_ids"]
+                ]
+                resolutions.append(
+                    {
+                        **c,
+                        "resolution": "Removed out-of-stock products from the campaign",
+                    }
+                )
             elif c["type"] == "margin_erosion":
                 safe = max(0.0, float(c["min_margin"]) - 5)
                 safe = float(int(safe // 5 * 5))
                 if safe < float(campaign.get("discount_percent") or 0):
                     campaign["discount_percent"] = safe
-                    resolutions.append({**c, "resolution": f"Reduced discount to {safe:g}% to protect margin"})
+                    resolutions.append(
+                        {
+                            **c,
+                            "resolution": f"Reduced discount to {safe:g}% to protect margin",
+                        }
+                    )
         # keep the proposed action in sync with the resolved campaign
         for action in marketing.actions:
             if action.tool == "create_campaign_draft":
@@ -108,27 +163,45 @@ class SupervisorAgent(BaseAgent):
     async def run(self, task, context):
         started = time.perf_counter()
         plan = task.get("plan", {})
-        agents_needed = set(plan.get("required_agents") or ["inventory", "marketing", "sales"])
+        agents_needed = set(
+            plan.get("required_agents") or ["inventory", "marketing", "sales"]
+        )
         slots = plan.get("slots", task.get("slots", {}))
         sub_task = {**slots, "budget": slots.get("budget", 0)}
 
         parallel = [n for n in ("inventory", "marketing") if n in agents_needed]
-        outputs = await asyncio.gather(*(self._safe_run(n, sub_task, context) for n in parallel))
+        outputs = await asyncio.gather(
+            *(self._safe_run(n, sub_task, context) for n in parallel)
+        )
         results: dict[str, AgentResult] = dict(zip(parallel, outputs))
 
         inv = results.get("inventory")
-        stock_ok = inv.output.get("stock_sufficient", False) if inv and inv.success else False
+        stock_ok = (
+            inv.output.get("stock_sufficient", False) if inv and inv.success else False
+        )
         if "sales" in agents_needed:
             if inv is None or stock_ok or inv.output.get("sellable_product_ids"):
                 mk = results.get("marketing")
                 results["sales"] = await self._safe_run(
-                    "sales", {"mode": "sell", "marketing": mk.output if mk and mk.success else {}}, context)
+                    "sales",
+                    {
+                        "mode": "sell",
+                        "marketing": mk.output if mk and mk.success else {},
+                    },
+                    context,
+                )
             else:
-                results["sales"] = AgentResult(agent="sales", success=False, error="skipped_no_stock",
-                                               notes=["Sales skipped: nothing in stock to sell"])
+                results["sales"] = AgentResult(
+                    agent="sales",
+                    success=False,
+                    error="skipped_no_stock",
+                    notes=["Sales skipped: nothing in stock to sell"],
+                )
 
         conflicts = self.detect_conflicts(results, context)
-        resolutions = self.resolve_conflicts(conflicts, results, context) if conflicts else []
+        resolutions = (
+            self.resolve_conflicts(conflicts, results, context) if conflicts else []
+        )
         actions = [a for r in results.values() if r.success for a in r.actions]
         failed = [n for n, r in results.items() if not r.success]
         return AgentResult(

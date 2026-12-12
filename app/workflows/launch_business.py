@@ -10,7 +10,9 @@ from app.workflows.engine import END, StateGraph
 
 
 async def blueprint(state, rt):
-    service = OnboardingService(rt.db, rt.workspace_id, actor_id="workflow:launch_business")
+    service = OnboardingService(
+        rt.db, rt.workspace_id, actor_id="workflow:launch_business"
+    )
     status = await service.status()
     bp = await service.generate_blueprint()
     return {"onboarding": status.model_dump(), "blueprint": bp}
@@ -24,17 +26,28 @@ async def enable_agents(state, rt):
             continue
         existing = await repo.get_by(agent_name=name)
         if existing is None:
-            await repo.create(commit=False, agent_name=name, enabled=True,
-                              version=AGENT_REGISTRY[name].version, config={})
+            await repo.create(
+                commit=False,
+                agent_name=name,
+                enabled=True,
+                version=AGENT_REGISTRY[name].version,
+                config={},
+            )
         enabled.append(name)
     await rt.db.commit()
-    return {"report": {"enabled_agents": enabled,
-                       "recommended_workflows": state["blueprint"]["recommended_workflows"],
-                       "readiness_score": state["blueprint"]["readiness_score"],
-                       "missing_information": state["blueprint"]["missing_information"]}}
+    return {
+        "report": {
+            "enabled_agents": enabled,
+            "recommended_workflows": state["blueprint"]["recommended_workflows"],
+            "readiness_score": state["blueprint"]["readiness_score"],
+            "missing_information": state["blueprint"]["missing_information"],
+        }
+    }
 
 
-@register_workflow("launch_business", "1.0", "Review onboarding, generate blueprint, enable agents")
+@register_workflow(
+    "launch_business", "1.0", "Review onboarding, generate blueprint, enable agents"
+)
 def build_graph() -> StateGraph:
     g = StateGraph("launch_business", "1.0", "Launch business")
     g.add_node("blueprint", blueprint)

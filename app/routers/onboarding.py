@@ -27,12 +27,16 @@ async def status(ctx: WorkspaceCtx, db: DbSession):
     return await _svc(db, ctx).status()
 
 
-@router.put("/identity", response_model=OnboardingStatus, summary="Step 1 — Business identity")
+@router.put(
+    "/identity", response_model=OnboardingStatus, summary="Step 1 — Business identity"
+)
 async def step_identity(data: IdentityStep, ctx: AdminCtx, db: DbSession):
     return await _svc(db, ctx).save_step("identity", data)
 
 
-@router.put("/products", response_model=OnboardingStatus, summary="Step 2 — Products/services")
+@router.put(
+    "/products", response_model=OnboardingStatus, summary="Step 2 — Products/services"
+)
 async def step_products(data: ProductsStep, ctx: AdminCtx, db: DbSession):
     return await _svc(db, ctx).save_step("products", data)
 
@@ -47,7 +51,9 @@ async def step_policies(data: PoliciesStep, ctx: AdminCtx, db: DbSession):
     return await _svc(db, ctx).save_step("policies", data)
 
 
-@router.put("/integrations", response_model=OnboardingStatus, summary="Step 5 — Integrations")
+@router.put(
+    "/integrations", response_model=OnboardingStatus, summary="Step 5 — Integrations"
+)
 async def step_integrations(data: IntegrationsStep, ctx: AdminCtx, db: DbSession):
     return await _svc(db, ctx).save_step("integrations", data)
 
@@ -57,7 +63,9 @@ async def step_goals(data: GoalsStep, ctx: AdminCtx, db: DbSession):
     return await _svc(db, ctx).save_step("goals", data)
 
 
-@router.post("/blueprint", response_model=Blueprint, summary="Generate the operating blueprint")
+@router.post(
+    "/blueprint", response_model=Blueprint, summary="Generate the operating blueprint"
+)
 async def generate_blueprint(ctx: AdminCtx, db: DbSession):
     return await _svc(db, ctx).generate_blueprint()
 

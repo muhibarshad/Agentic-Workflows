@@ -22,16 +22,31 @@ async def create_source(data: KnowledgeCreate, ctx: WorkspaceCtx, db: DbSession)
 
 
 @router.get("", response_model=Page[KnowledgeResponse])
-async def list_sources(ctx: WorkspaceCtx, db: DbSession, source_type: str | None = None,
-                       limit: int = Query(50, le=200), offset: int = 0):
-    items, total = await KnowledgeService(db, ctx.workspace_id).list(source_type, limit, offset)
-    return Page(items=[KnowledgeResponse.model_validate(i) for i in items], total=total,
-                limit=limit, offset=offset)
+async def list_sources(
+    ctx: WorkspaceCtx,
+    db: DbSession,
+    source_type: str | None = None,
+    limit: int = Query(50, le=200),
+    offset: int = 0,
+):
+    items, total = await KnowledgeService(db, ctx.workspace_id).list(
+        source_type, limit, offset
+    )
+    return Page(
+        items=[KnowledgeResponse.model_validate(i) for i in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/search", response_model=KnowledgeSearchResponse)
-async def search(ctx: WorkspaceCtx, db: DbSession, q: str = Query(..., min_length=2),
-                 top_k: int = Query(5, le=20)):
+async def search(
+    ctx: WorkspaceCtx,
+    db: DbSession,
+    q: str = Query(..., min_length=2),
+    top_k: int = Query(5, le=20),
+):
     hits = await KnowledgeService(db, ctx.workspace_id).search(q, top_k)
     return KnowledgeSearchResponse(query=q, hits=hits)
 

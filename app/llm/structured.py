@@ -76,13 +76,22 @@ class ReasoningEngine(ABC):
     name: str
 
     @abstractmethod
-    async def classify(self, text: str, lexicon: dict[str, list[str]],
-                       default: str, instructions: str = "") -> Classification: ...
+    async def classify(
+        self,
+        text: str,
+        lexicon: dict[str, list[str]],
+        default: str,
+        instructions: str = "",
+    ) -> Classification: ...
 
     @abstractmethod
-    async def generate(self, template: str, variables: dict, instructions: str = "") -> Generation: ...
+    async def generate(
+        self, template: str, variables: dict, instructions: str = ""
+    ) -> Generation: ...
 
-    async def structured(self, prompt: str, schema: type[T], fallback: T) -> tuple[T, Usage]:
+    async def structured(
+        self, prompt: str, schema: type[T], fallback: T
+    ) -> tuple[T, Usage]:
         return fallback, Usage(engine=self.name)
 
 
@@ -98,16 +107,27 @@ class HeuristicEngine(ReasoningEngine):
             label, confidence = default, 0.3
         else:
             label = best
-            confidence = round(min(0.99, 0.5 + 0.5 * scores[best] / max(total, 1e-9)), 3)
-        usage = Usage(self.name, None, count_tokens(text), 1, (time.perf_counter() - start) * 1000)
+            confidence = round(
+                min(0.99, 0.5 + 0.5 * scores[best] / max(total, 1e-9)), 3
+            )
+        usage = Usage(
+            self.name, None, count_tokens(text), 1, (time.perf_counter() - start) * 1000
+        )
         return Classification(label, confidence, scores, usage)
 
     async def generate(self, template, variables, instructions=""):
         start = time.perf_counter()
-        text = Template(template).safe_substitute({k: "" if v is None else v for k, v in variables.items()})
+        text = Template(template).safe_substitute(
+            {k: "" if v is None else v for k, v in variables.items()}
+        )
         text = re.sub(r"[ \t]+\n", "\n", text).strip()
-        usage = Usage(self.name, None, count_tokens(template), count_tokens(text),
-                      (time.perf_counter() - start) * 1000)
+        usage = Usage(
+            self.name,
+            None,
+            count_tokens(template),
+            count_tokens(text),
+            (time.perf_counter() - start) * 1000,
+        )
         return Generation(text, usage)
 
 
@@ -127,16 +147,24 @@ class LLMEngine(HeuristicEngine):
         start = time.perf_counter()
         try:
             text = await self.client.generate(
-                instructions or "Polish this business text. Keep facts unchanged.", draft.text
+                instructions or "Polish this business text. Keep facts unchanged.",
+                draft.text,
             )
         except Exception as exc:  # pragma: no cover - network path
             logger.warning(f"LLM generate failed, using heuristic draft: {exc}")
             return draft
-        usage = Usage(self.name, settings.llm_model, count_tokens(draft.text),
-                      count_tokens(text), (time.perf_counter() - start) * 1000)
+        usage = Usage(
+            self.name,
+            settings.llm_model,
+            count_tokens(draft.text),
+            count_tokens(text),
+            (time.perf_counter() - start) * 1000,
+        )
         return Generation(text, usage)
 
-    async def structured(self, prompt, schema, fallback):  # pragma: no cover - network path
+    async def structured(
+        self, prompt, schema, fallback
+    ):  # pragma: no cover - network path
         start = time.perf_counter()
         try:
             raw = await self.client.generate(
@@ -145,8 +173,13 @@ class LLMEngine(HeuristicEngine):
             )
             match = re.search(r"\{.*\}", raw, re.S)
             value = schema.model_validate_json(match.group() if match else raw)
-            usage = Usage(self.name, settings.llm_model, count_tokens(prompt), count_tokens(raw),
-                          (time.perf_counter() - start) * 1000)
+            usage = Usage(
+                self.name,
+                settings.llm_model,
+                count_tokens(prompt),
+                count_tokens(raw),
+                (time.perf_counter() - start) * 1000,
+            )
             return value, usage
         except (ValidationError, Exception) as exc:
             logger.warning(f"Structured LLM output invalid, using fallback: {exc}")

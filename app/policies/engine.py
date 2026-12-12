@@ -69,7 +69,9 @@ class PolicyEngine:
         deny = False
         need_approval = requires_approval(action, pol)
         if need_approval:
-            reasons.append(f"Approval matrix: '{action}' is {matrix.risk.value} risk ({matrix.approval.value})")
+            reasons.append(
+                f"Approval matrix: '{action}' is {matrix.risk.value} risk ({matrix.approval.value})"
+            )
 
         for rule in self.rules:
             outcome = rule.evaluate(action, args, pol, agent, trusted_agent)

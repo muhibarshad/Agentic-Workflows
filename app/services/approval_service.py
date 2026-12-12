@@ -80,14 +80,19 @@ class ApprovalService:
             expires_at=expires,
         )
         await self.audit.record(
-            "approval.requested", actor_type="agent", actor_id=requested_by,
-            resource_type="approval", resource_id=str(approval.id),
+            "approval.requested",
+            actor_type="agent",
+            actor_id=requested_by,
+            resource_type="approval",
+            resource_id=str(approval.id),
             payload={"action": action, "risk_level": risk_level, "reason": reason},
             commit=False,
         )
         await self.db.commit()
         await self.db.refresh(approval)
-        logger.info(f"Approval requested: {approval.id} action={action} risk={risk_level}")
+        logger.info(
+            f"Approval requested: {approval.id} action={action} risk={risk_level}"
+        )
         return approval
 
     async def get(self, approval_id: UUID) -> ApprovalRequest:
@@ -101,29 +106,47 @@ class ApprovalService:
         return await self.repo.list(limit=limit, offset=offset, status=status)
 
     async def _mark_expired_if_needed(self, approval: ApprovalRequest) -> bool:
-        if approval.status in (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value) and (
-            ensure_aware(approval.expires_at) < utcnow()
-        ):
+        if approval.status in (
+            ApprovalStatus.PENDING.value,
+            ApprovalStatus.APPROVED.value,
+        ) and (ensure_aware(approval.expires_at) < utcnow()):
             approval.status = ApprovalStatus.EXPIRED.value
-            await self.audit.record("approval.expired", resource_type="approval",
-                                    resource_id=str(approval.id), commit=False)
+            await self.audit.record(
+                "approval.expired",
+                resource_type="approval",
+                resource_id=str(approval.id),
+                commit=False,
+            )
             await self.db.commit()
             return True
         return False
 
-    async def decide(self, approval_id: UUID, user: User, approve: bool,
-                     note: str | None = None) -> ApprovalRequest:
+    async def decide(
+        self, approval_id: UUID, user: User, approve: bool, note: str | None = None
+    ) -> ApprovalRequest:
         approval = await self.get(approval_id)
         if await self._mark_expired_if_needed(approval):
             raise ConflictError("Approval request has expired")
-        if approval.status not in (ApprovalStatus.PENDING.value, ApprovalStatus.ESCALATED.value):
+        if approval.status not in (
+            ApprovalStatus.PENDING.value,
+            ApprovalStatus.ESCALATED.value,
+        ):
             raise ConflictError(f"Approval is already {approval.status}")
-        if RiskLevel(approval.risk_level) >= RiskLevel.HIGH and user.role not in ("owner", "admin"):
-            raise PermissionDeniedError("High/critical risk approvals require owner or admin")
+        if RiskLevel(approval.risk_level) >= RiskLevel.HIGH and user.role not in (
+            "owner",
+            "admin",
+        ):
+            raise PermissionDeniedError(
+                "High/critical risk approvals require owner or admin"
+            )
         if approval.status == ApprovalStatus.ESCALATED.value and user.role != "owner":
-            raise PermissionDeniedError("Escalated approvals can only be decided by the owner")
+            raise PermissionDeniedError(
+                "Escalated approvals can only be decided by the owner"
+            )
 
-        approval.status = (ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED).value
+        approval.status = (
+            ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED
+        ).value
         approval.decided_by = user.id
         approval.decided_at = utcnow()
         approval.decision_note = note
@@ -131,30 +154,45 @@ class ApprovalService:
             approval.signature = hmac_sign(_signing_key(), _signature_message(approval))
         await self.audit.record(
             "approval.approved" if approve else "approval.rejected",
-            actor_type="user", actor_id=str(user.id), resource_type="approval",
+            actor_type="user",
+            actor_id=str(user.id),
+            resource_type="approval",
             resource_id=str(approval.id),
-            payload={"action": approval.action, "note": note, "arguments_hash": approval.arguments_hash},
+            payload={
+                "action": approval.action,
+                "note": note,
+                "arguments_hash": approval.arguments_hash,
+            },
             commit=False,
         )
         await self.db.commit()
         await self.db.refresh(approval)
         return approval
 
-    async def escalate(self, approval_id: UUID, user: User, note: str | None = None) -> ApprovalRequest:
+    async def escalate(
+        self, approval_id: UUID, user: User, note: str | None = None
+    ) -> ApprovalRequest:
         approval = await self.get(approval_id)
         if approval.status != ApprovalStatus.PENDING.value:
             raise ConflictError(f"Approval is already {approval.status}")
         approval.status = ApprovalStatus.ESCALATED.value
         approval.decision_note = note
-        await self.audit.record("approval.escalated", actor_type="user", actor_id=str(user.id),
-                                resource_type="approval", resource_id=str(approval.id),
-                                payload={"note": note}, commit=False)
+        await self.audit.record(
+            "approval.escalated",
+            actor_type="user",
+            actor_id=str(user.id),
+            resource_type="approval",
+            resource_id=str(approval.id),
+            payload={"note": note},
+            commit=False,
+        )
         await self.db.commit()
         await self.db.refresh(approval)
         return approval
 
-    async def validate_for_execution(self, approval_id: UUID, action: str,
-                                     arguments: dict) -> ApprovalRequest:
+    async def validate_for_execution(
+        self, approval_id: UUID, action: str, arguments: dict
+    ) -> ApprovalRequest:
         """Raise ApprovalInvalidError unless this approval authorizes EXACTLY
         this action with EXACTLY these arguments, right now."""
         approval = await self.get(approval_id)
@@ -164,14 +202,19 @@ class ApprovalService:
             raise ApprovalInvalidError(f"Approval is {approval.status}, not approved")
         if approval.action != action:
             raise ApprovalInvalidError("Approval was granted for a different action")
-        if not hmac_verify(_signing_key(), _signature_message(approval), approval.signature):
+        if not hmac_verify(
+            _signing_key(), _signature_message(approval), approval.signature
+        ):
             raise ApprovalInvalidError("Approval signature is invalid")
         if hash_arguments(to_jsonable(arguments)) != approval.arguments_hash:
             approval.status = ApprovalStatus.INVALIDATED.value
-            await self.audit.record("approval.invalidated", resource_type="approval",
-                                    resource_id=str(approval.id),
-                                    payload={"reason": "arguments changed after approval"},
-                                    commit=False)
+            await self.audit.record(
+                "approval.invalidated",
+                resource_type="approval",
+                resource_id=str(approval.id),
+                payload={"reason": "arguments changed after approval"},
+                commit=False,
+            )
             await self.db.commit()
             raise ApprovalInvalidError(
                 "Arguments changed after approval — approval invalidated, re-approval required"
@@ -181,8 +224,12 @@ class ApprovalService:
     async def consume(self, approval: ApprovalRequest) -> None:
         approval.status = ApprovalStatus.CONSUMED.value
         approval.consumed_at = utcnow()
-        await self.audit.record("approval.consumed", resource_type="approval",
-                                resource_id=str(approval.id), commit=False)
+        await self.audit.record(
+            "approval.consumed",
+            resource_type="approval",
+            resource_id=str(approval.id),
+            commit=False,
+        )
         await self.db.commit()
 
     async def expire_stale(self) -> int:

@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import os
+
+# The global per-IP limiter would throttle a fast test suite; the login
+# throttle (per IP+email) is tested separately.
+os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "100000")
+
 from typing import AsyncGenerator
 from uuid import uuid4
 
@@ -71,3 +77,126 @@ def disable_huggingface_download():
         side_effect=RuntimeError("Offline mode"),
     ):
         yield
+
+
+# =====================================================
+# AetherOS fixtures
+# =====================================================
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_throttle():
+    from app.services.security_service import login_throttle
+
+    login_throttle.reset()
+    yield
+    login_throttle.reset()
+
+
+async def make_workspace(client: AsyncClient, name: str = "GlowSkincare") -> dict:
+    """Signup a fresh user, create a workspace, return auth headers + ids."""
+    uid = uuid4().hex[:8]
+    email = f"owner-{uid}@example.com"
+    resp = await client.post(
+        "/api/auth/signup",
+        json={"full_name": "Owner", "email": email, "password": "SecurePass123"},
+    )
+    assert resp.status_code == 201, resp.text
+    headers = {"Authorization": f"Bearer {resp.json()['access_token']}"}
+    ws = await client.post(
+        "/api/workspaces",
+        json={"name": name, "slug": f"{name.lower()}-{uid}"},
+        headers=headers,
+    )
+    assert ws.status_code == 201, ws.text
+    return {
+        "headers": headers,
+        "workspace_id": ws.json()["id"],
+        "email": email,
+        "refresh_token": resp.json().get("refresh_token"),
+    }
+
+
+GLOW_PRODUCTS = [
+    {
+        "name": "Vitamin C Serum",
+        "sku": "GLW-VCS",
+        "category": "serum",
+        "price": "2800",
+        "cost": "950",
+        "stock_quantity": 240,
+        "reorder_level": 30,
+    },
+    {
+        "name": "Hyaluronic Moisturizer",
+        "sku": "GLW-HYM",
+        "category": "moisturizer",
+        "price": "2200",
+        "cost": "800",
+        "stock_quantity": 150,
+        "reorder_level": 25,
+    },
+    {
+        "name": "Sunscreen SPF 50",
+        "sku": "GLW-SPF",
+        "category": "sunscreen",
+        "price": "1800",
+        "cost": "700",
+        "stock_quantity": 5,
+        "reorder_level": 40,
+    },
+]
+
+
+async def onboard_glow(client: AsyncClient, headers: dict) -> None:
+    steps = [
+        (
+            "identity",
+            {
+                "business_name": "GlowSkincare",
+                "industry": "beauty",
+                "city": "Lahore",
+                "country": "Pakistan",
+                "currency": "PKR",
+            },
+        ),
+        ("products", {"products": GLOW_PRODUCTS}),
+        (
+            "customers",
+            {
+                "target_market": "Skincare buyers 18-35",
+                "geography": ["Lahore"],
+                "segments": [
+                    {
+                        "name": "Young Professionals",
+                        "geography": "Lahore",
+                        "preferred_channels": ["instagram", "whatsapp"],
+                    }
+                ],
+            },
+        ),
+        (
+            "policies",
+            {
+                "refund_policy": "Unopened items can be returned within 7 days.",
+                "max_discount_percent": 20,
+            },
+        ),
+        ("integrations", {}),
+        ("goals", {"monthly_revenue_target": "500000"}),
+    ]
+    for step, body in steps:
+        r = await client.put(f"/api/onboarding/{step}", json=body, headers=headers)
+        assert r.status_code == 200, (step, r.text)
+
+
+@pytest_asyncio.fixture
+async def owner(client: AsyncClient) -> dict:
+    return await make_workspace(client)
+
+
+@pytest_asyncio.fixture
+async def glow(client: AsyncClient) -> dict:
+    ws = await make_workspace(client)
+    await onboard_glow(client, ws["headers"])
+    return ws

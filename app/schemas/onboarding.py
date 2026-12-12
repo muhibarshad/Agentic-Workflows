@@ -51,10 +51,18 @@ class PoliciesStep(SanitizedModel):
 
 
 class IntegrationsStep(BaseModel):
-    email: dict = Field(default_factory=lambda: {"provider": "simulated", "enabled": True})
-    crm: dict = Field(default_factory=lambda: {"provider": "simulated", "enabled": True})
-    ecommerce: dict = Field(default_factory=lambda: {"provider": None, "enabled": False})
-    messaging: dict = Field(default_factory=lambda: {"provider": "simulated", "enabled": False})
+    email: dict = Field(
+        default_factory=lambda: {"provider": "simulated", "enabled": True}
+    )
+    crm: dict = Field(
+        default_factory=lambda: {"provider": "simulated", "enabled": True}
+    )
+    ecommerce: dict = Field(
+        default_factory=lambda: {"provider": None, "enabled": False}
+    )
+    messaging: dict = Field(
+        default_factory=lambda: {"provider": "simulated", "enabled": False}
+    )
 
 
 class GoalsStep(BaseModel):

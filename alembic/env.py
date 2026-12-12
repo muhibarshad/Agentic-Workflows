@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 #           YEH NA KARNE PAR ALEMBIC SAB TABLES DROP KARNE KI KOSHISH KAREGA!
 from app.database import Base
 from app.config import settings
+import app.models  # noqa: F401  (registers every model on Base.metadata)
 from app.models import Chat, Chunk, Page, User, Website, IngestionStatus, Workspace, BusinessProfile  # noqa: F401
 
 # =====================================================

@@ -94,3 +94,17 @@ class ApprovalRequiredError(AppException):
     def __init__(self, message: str = "Human approval required for this action"):
         super().__init__(message, status_code=428)
 
+
+
+class RateLimitError(AppException):
+    """Too many attempts (e.g. login brute-force protection)."""
+
+    def __init__(self, message: str = "Too many requests"):
+        super().__init__(message, status_code=429)
+
+
+class ConflictError(AppException):
+    """State conflict — e.g. deciding an approval that is no longer pending."""
+
+    def __init__(self, message: str = "Resource state conflict"):
+        super().__init__(message, status_code=409)

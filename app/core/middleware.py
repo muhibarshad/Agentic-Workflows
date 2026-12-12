@@ -119,3 +119,48 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         status_code=500,
         content={"error": "Internal server error"},
     )
+
+
+# =====================================================
+# Phase 11: Tenant isolation + request hardening
+# =====================================================
+
+MAX_BODY_BYTES = 2 * 1024 * 1024
+
+
+class TenantIsolationMiddleware(BaseHTTPMiddleware):
+    """
+    Defense in depth for multi-tenancy:
+      * If a client sends ``X-Workspace-ID`` it MUST match the workspace
+        claim inside its JWT — otherwise 403 before any handler runs.
+      * Oversized bodies are rejected (413) to limit abuse.
+    Repositories still scope every query by workspace_id; this middleware
+    makes cross-tenant attempts fail loudly and early.
+    """
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+            return JSONResponse(status_code=413, content={"error": "Request body too large"})
+
+        requested = request.headers.get("x-workspace-id")
+        auth = request.headers.get("authorization", "")
+        if requested and auth.lower().startswith("bearer "):
+            from jose import JWTError, jwt
+
+            from app.config import settings
+
+            try:
+                claims = jwt.decode(auth[7:], settings.secret_key, algorithms=[settings.algorithm])
+            except JWTError:
+                claims = {}
+            token_ws = claims.get("workspace_id")
+            if token_ws and token_ws != requested:
+                logger.warning("cross_tenant_request_blocked")
+                return JSONResponse(status_code=403,
+                                    content={"error": "Cross-tenant access denied"})
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response

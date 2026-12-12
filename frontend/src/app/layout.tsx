@@ -17,12 +17,12 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "RAG Docs Platform",
+    default: "AetherOS",
     // Har page apna title deta hai; yeh usay suffix laga deta hai.
-    template: "%s · RAG Docs Platform",
+    template: "%s · AetherOS",
   },
   description:
-    "Vision, retrieval, and agent tooling for the RAG Docs Platform.",
+    "AetherOS — agentic business operating system: goals, agents, workflows and human-in-the-loop governance.",
 };
 
 /**

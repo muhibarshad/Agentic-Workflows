@@ -4,7 +4,8 @@
 
 .PHONY: run worker db-up test lint format postman-sync check help observability-up observability-down \
         migrate-generate migrate-upgrade migrate-downgrade migrate-history migrate-reset \
-        vision vision-test dev-up dev-down
+        vision vision-test dev-up dev-down \
+        seed eval mcp-stdio a2a-agent a2a-test test-fast
 
 # Custom message for migration generate (override with: make migrate-generate MSG="add new field")
 MSG ?= auto_migration
@@ -43,6 +44,15 @@ help:
 	@echo "  make format                 - Run black code formatter"
 	@echo "  make check                  - Format + lint + test (no server)"
 	@echo "  make postman-sync           - Sync OpenAPI spec → Postman collection"
+	@echo ""
+	@echo "  🤖 AetherOS (offline — no AI API needed)"
+	@echo "  ───────────────────────────────"
+	@echo "  make seed                   - Seed demo businesses (GlowSkincare, TechFix, OrganicBazaar)"
+	@echo "  make eval                   - Run golden evaluation suites → evaluations/reports/latest.html"
+	@echo "  make test-fast              - Run backend + external agent tests (no coverage)"
+	@echo "  make mcp-stdio WS=<uuid>    - Run the Business Data MCP server over stdio"
+	@echo "  make a2a-agent              - Start the external A2A marketing agent (port 8010)"
+	@echo "  make a2a-test               - Run the external agent's tests"
 	@echo ""
 
 # ── Individual commands ───────────────────────────────────────────────
@@ -196,3 +206,26 @@ run: format lint test migrate-generate migrate-upgrade postman-sync observabilit
 	ARQ_PID=$$!; \
 	trap "kill $$ARQ_PID 2>/dev/null" EXIT; \
 	.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# ── AetherOS ──────────────────────────────────────────────────────────
+
+seed:
+	@echo "━━━ 🌱 Seeding demo businesses ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	.venv/bin/python -m scripts.seed_business
+
+eval:
+	@echo "━━━ 📊 Running evaluation suites ━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	.venv/bin/python -m app.evaluations.runner
+
+test-fast:
+	.venv/bin/pytest -q tests services/external-marketing-agent/tests
+
+mcp-stdio:
+	@test -n "$(WS)" || (echo "usage: make mcp-stdio WS=<workspace-uuid>"; exit 1)
+	MCP_WORKSPACE_ID=$(WS) .venv/bin/python -m app.mcp.business_data.server
+
+a2a-agent:
+	cd services/external-marketing-agent && ../../.venv/bin/uvicorn marketing_agent.main:app --port 8010 --reload
+
+a2a-test:
+	.venv/bin/pytest -q services/external-marketing-agent/tests

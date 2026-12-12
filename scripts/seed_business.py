@@ -68,7 +68,7 @@ BUSINESSES = {
         "policies": dict(refund_policy="Unopened items can be returned within 7 days of delivery.",
                          refund_window_days=7, max_discount_percent=20, communication_tone="friendly",
                          shipping_policy="Delivery across Pakistan in 3-5 working days. COD available."),
-        "goals": dict(monthly_revenue_target=Decimal("1500000"), primary_goals=["Grow online sales"]),
+        "goals": dict(monthly_revenue_target=Decimal("1500000"), priorities=["Grow online sales"]),
         "knowledge": [
             ("Refund policy", "policy", "Unopened items can be returned within 7 days of delivery for a full "
              "refund. Opened products cannot be returned unless they arrived damaged."),
@@ -90,7 +90,7 @@ BUSINESSES = {
         "email": "owner@techfix.demo",
         "slug": "techfix",
         "identity": dict(business_name="TechFix", industry="services", city="Karachi", country="Pakistan",
-                         currency="PKR", business_model="b2c",
+                         currency="PKR", business_model="service",
                          description="Phone and laptop repair with doorstep pickup."),
         "products": [
             dict(name="Screen Replacement", sku="TF-SCR", category="repair", price="8500", cost="5200",
@@ -104,7 +104,7 @@ BUSINESSES = {
                      dict(name="SME Offices", geography="Karachi", preferred_channels=["email", "linkedin"])],
         "policies": dict(refund_policy="30-day warranty on all repairs.", max_discount_percent=15,
                          communication_tone="professional"),
-        "goals": dict(monthly_revenue_target=Decimal("800000"), primary_goals=["More B2B contracts"]),
+        "goals": dict(monthly_revenue_target=Decimal("800000"), priorities=["More B2B contracts"]),
         "knowledge": [("Warranty", "policy", "All repairs carry a 30-day warranty covering parts and labour.")],
         "customers": [("Usman Ali", "usman@example.com", "Karachi", "12000", 3)],
         "leads": [dict(full_name="Office Ops Manager", email="ops@acme.example", company="Acme Pvt Ltd",
@@ -129,7 +129,7 @@ BUSINESSES = {
                           preferred_channels=["facebook", "whatsapp"])],
         "policies": dict(refund_policy="Replace any spoiled item within 24 hours of delivery.",
                          max_discount_percent=10, communication_tone="warm"),
-        "goals": dict(monthly_revenue_target=Decimal("600000"), primary_goals=["Grow subscriptions"]),
+        "goals": dict(monthly_revenue_target=Decimal("600000"), priorities=["Grow subscriptions"]),
         "knowledge": [("Delivery days", "faq", "We deliver every Tuesday and Friday across Islamabad and Rawalpindi.")],
         "customers": [("Mariam", "mariam@example.com", "Islamabad", "26000", 14)],
         "leads": [],

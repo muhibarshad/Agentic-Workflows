@@ -1,80 +1,94 @@
 "use client";
 
-import { Bot, Eye, FileText } from "lucide-react";
+import {
+  Activity,
+  BadgeCheck,
+  Bot,
+  Eye,
+  Gauge,
+  LifeBuoy,
+  LogOut,
+  Megaphone,
+  Package,
+  Rocket,
+  Settings,
+  ShieldCheck,
+  Users,
+  Workflow,
+} from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 /**
- * Primary navigation.
- *
- * Har vertical (vision / rag / agents) ka apna entry point hai. Nayi vertical
- * add karna ek array entry hai — nav ka structure nahi badalta.
- *
- * `disabled` un routes ke liye hai jo abhi nahi bane: unhein dikhana batata
- * hai ke platform kis taraf ja raha hai, aur dead links se bachata hai.
+ * Primary navigation. Adding a section is one array entry.
  */
 const NAV_ITEMS = [
-  {
-    href: "/vision/live",
-    /** Active-state ka root — vertical ke andar kisi bhi nested route par highlight rahe. */
-    segment: "/vision",
-    label: "Vision",
-    icon: Eye,
-    disabled: false,
-  },
-  { href: "/rag", segment: "/rag", label: "Documents", icon: FileText, disabled: true },
-  { href: "/agents", segment: "/agents", label: "Agents", icon: Bot, disabled: true },
+  { href: "/overview", label: "Overview", icon: Gauge },
+  { href: "/command", label: "Command", icon: Bot },
+  { href: "/workflows", label: "Workflows", icon: Workflow },
+  { href: "/approvals", label: "Approvals", icon: BadgeCheck },
+  { href: "/catalog", label: "Catalog", icon: Package },
+  { href: "/leads", label: "Leads", icon: Users },
+  { href: "/campaigns", label: "Campaigns", icon: Megaphone },
+  { href: "/support", label: "Support", icon: LifeBuoy },
+  { href: "/governance", label: "Governance", icon: ShieldCheck },
+  { href: "/onboarding", label: "Setup", icon: Rocket },
+  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/vision/live", label: "Vision", icon: Eye },
 ] as const;
 
 export function AppNav() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  async function logout() {
+    await fetch("/api/session/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="font-semibold tracking-tight">
-          RAG Docs
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 sm:px-6">
+        <Link href="/overview" className="flex items-center gap-2 font-semibold tracking-tight">
+          <Activity className="size-4 text-primary" />
+          AetherOS
         </Link>
 
-        <nav className="flex flex-1 items-center gap-1">
-          {NAV_ITEMS.map(({ href, segment, label, icon: Icon, disabled }) => {
-            const isActive = pathname.startsWith(segment);
-
-            if (disabled) {
-              return (
-                <span
-                  key={href}
-                  className="flex cursor-not-allowed items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground/50"
-                  title="Coming soon"
-                >
-                  <Icon className="size-4" />
-                  {label}
-                </span>
-              );
-            }
-
+        <nav className="flex flex-1 items-center gap-0.5 overflow-x-auto">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const root = "/" + href.split("/")[1];
+            const isActive = pathname.startsWith(root);
             return (
               <Link
                 key={href}
                 href={href}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
+                  "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition-colors",
                   isActive
                     ? "bg-accent font-medium text-accent-foreground"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >
                 <Icon className="size-4" />
-                {label}
+                <span className="hidden lg:inline">{label}</span>
               </Link>
             );
           })}
         </nav>
 
         <ThemeToggle />
+        <button
+          type="button"
+          onClick={logout}
+          title="Sign out"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <LogOut className="size-4" />
+        </button>
       </div>
     </header>
   );

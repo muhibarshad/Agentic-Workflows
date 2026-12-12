@@ -59,7 +59,8 @@ cd frontend && pnpm dev                # dashboard on :3001 → owner@glowskinca
 | Security | API keys (scoped, hashed, rotatable), refresh-token rotation + reuse detection, login throttling, tenant isolation, PII-redacted logs | `/api/workspace`, `/api/auth/refresh` |
 | Evaluation | 100 golden cases across 5 suites, CI-gated | `make eval` → `evaluations/reports/latest.html` |
 
-Deep dives: [Architecture](docs/aetheros/ARCHITECTURE.md) ·
+Deep dives: [Developer guide (file by file + concepts)](docs/aetheros/DEVELOPER_GUIDE.md) ·
+[Architecture](docs/aetheros/ARCHITECTURE.md) ·
 [Threat model](docs/aetheros/THREAT_MODEL.md) ·
 [Evaluation strategy](docs/aetheros/EVALUATION_STRATEGY.md) ·
 [Project status](docs/aetheros/PROJECT_STATUS.md)

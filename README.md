@@ -10,6 +10,62 @@ Three deployables, one repo, one set of engineering conventions.
 
 ---
 
+## 🧠 AetherOS — Agentic Business OS
+
+The RAG API also hosts **AetherOS**: a multi-tenant "business operating system"
+where small businesses describe goals in plain language ("Sell my products in
+Lahore with 100k budget") and governed agents plan and execute them. It
+**runs fully offline by default**: agents use a deterministic heuristic engine
+and local hashing embeddings, so **no AI API key is needed** (`AGENT_ENGINE=heuristic`).
+
+```mermaid
+flowchart LR
+  U[Owner / team] -->|httpOnly cookies| FE[Next.js dashboard<br/>/api/aos BFF proxy]
+  FE --> API[FastAPI · AetherOS routers]
+  EXT[MCP clients<br/>X-API-Key] -->|JSON-RPC| MCP[/mcp/business-data<br/>/mcp/business-actions/]
+  A2AIN[External agents] -->|A2A JSON-RPC| A2A[/a2a + agent card/]
+  API --> GOAL[Planner agent<br/>intent · slots · risk · cost]
+  GOAL --> WF[Durable workflow engine<br/>checkpoint per node · interrupts · retries]
+  WF --> SUP[Supervisor]
+  SUP --> AG[Marketing · Sales · Support<br/>Inventory · Analytics · Quality]
+  AG -->|proposed actions| EXE[Governed tool executor]
+  MCP --> EXE
+  EXE --> POL[Policy engine<br/>approval matrix]
+  POL -->|require approval| APR[HITL approvals<br/>args-hash bound · HMAC · TTL · single use]
+  EXE --> INT[Simulated email / CRM / messaging]
+  EXE --> AUD[(Hash-chained audit log)]
+  AG -. A2A, circuit breaker .-> MKT[External marketing agent :8010]
+  API --> MEM[Memory manager<br/>write policies · encryption · TTL]
+  API --> DB[(PostgreSQL · 26 workspace-scoped tables)]
+  WK[ARQ worker] --> WF
+```
+
+**Try it in 3 commands** (after the normal setup below):
+
+```bash
+make migrate-upgrade && make seed      # 3 demo businesses, password DemoPass123!
+make server                            # API on :8000
+cd frontend && pnpm dev                # dashboard on :3001 → owner@glowskincare.demo
+```
+
+| Area | What you get | Where |
+|------|--------------|-------|
+| Onboarding | 6-step wizard → operating blueprint + readiness score | `/api/onboarding`, `/onboarding` |
+| Command center | NL goal → plan, clarifying questions, approval points, cost estimate | `/api/goals`, `/command` |
+| Workflows | `sell_products`, `lead_to_sale`, `support_resolution`, `launch_business`, `executive_report`; crash-safe resume | `/api/workflows`, `/workflows` |
+| Governance | policy engine, approval queue, tamper-evident audit chain, agent permissions | `/api/approvals`, `/api/governance` |
+| MCP | 19 tools on 2 JSON-RPC servers (HTTP + stdio, no SDK) | `/mcp/*`, `make mcp-stdio WS=<id>` |
+| A2A | agent card, inbound tasks, external-agent registry, standalone partner agent | `/.well-known/agent-card.json`, `services/external-marketing-agent` |
+| Security | API keys (scoped, hashed, rotatable), refresh-token rotation + reuse detection, login throttling, tenant isolation, PII-redacted logs | `/api/workspace`, `/api/auth/refresh` |
+| Evaluation | 100 golden cases across 5 suites, CI-gated | `make eval` → `evaluations/reports/latest.html` |
+
+Deep dives: [Architecture](docs/aetheros/ARCHITECTURE.md) ·
+[Threat model](docs/aetheros/THREAT_MODEL.md) ·
+[Evaluation strategy](docs/aetheros/EVALUATION_STRATEGY.md) ·
+[Project status](docs/aetheros/PROJECT_STATUS.md)
+
+---
+
 ## 🗺️ Architecture
 
 ```

@@ -4,6 +4,23 @@ import sys
 from app.config import settings
 
 
+class PIIRedactionFilter(logging.Filter):
+    """Phase 11: redact emails, phones, CNICs, cards and secrets from ALL logs."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        from app.utils.sanitizers import redact_pii
+
+        try:
+            message = record.getMessage()
+        except Exception:
+            return True
+        redacted = redact_pii(message)
+        if redacted != message:
+            record.msg = redacted
+            record.args = None
+        return True
+
+
 def setup_logging() -> None:
     """
     Application ke liye root logger configure karta hai.
@@ -19,6 +36,7 @@ def setup_logging() -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
+    handler.addFilter(PIIRedactionFilter())
 
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)

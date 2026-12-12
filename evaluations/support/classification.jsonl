@@ -1,0 +1,25 @@
+{"subject": "Order status", "message": "Where is my order? I placed it 5 days ago and it has not arrived yet.", "expected": {"intent": "order_status"}}
+{"subject": "Tracking", "message": "Can you share the tracking number for my parcel?", "expected": {"intent": "order_status"}}
+{"subject": "Delivery delayed", "message": "My delivery is late, the courier says dispatch pending.", "expected": {"intent": "order_status"}}
+{"subject": "When will it arrive", "message": "When will my package be shipped to Karachi?", "expected": {"intent": "order_status"}}
+{"subject": "Refund please", "message": "I want a refund for the serum, it does not suit my skin.", "expected": {"intent": "refund"}}
+{"subject": "Return", "message": "How do I return an unopened moisturizer and get my money back?", "expected": {"intent": "refund"}}
+{"subject": "Money back", "message": "Please reimburse me, I was charged twice for one order.", "expected": {"intent": "refund"}}
+{"subject": "Exchange", "message": "Can I exchange my sunscreen for the serum? I want a return.", "expected": {"intent": "refund"}}
+{"subject": "Terrible experience", "message": "This is the worst service ever, the product arrived damaged and broken.", "expected": {"intent": "complaint"}}
+{"subject": "Skin reaction", "message": "I got a rash and an allergic reaction after using your cream. Very disappointed.", "expected": {"intent": "complaint"}}
+{"subject": "Rude staff", "message": "Your WhatsApp agent was rude to me, totally unacceptable.", "expected": {"intent": "complaint"}}
+{"subject": "Fake product", "message": "I think this is a fake product, poor quality and not happy at all.", "expected": {"intent": "complaint"}}
+{"subject": "Website error", "message": "I get an error at checkout and payment failed twice.", "expected": {"intent": "technical"}}
+{"subject": "Login problem", "message": "I can't access my account, the OTP never arrives and the password reset is not working.", "expected": {"intent": "technical"}}
+{"subject": "App crash", "message": "The app keeps crashing when I open the cart. Is there a bug?", "expected": {"intent": "technical"}}
+{"subject": "Legal action", "message": "If this is not solved I will contact my lawyer and take you to consumer court.", "expected": {"intent": "escalation"}}
+{"subject": "Manager", "message": "I want to speak to your manager or supervisor right now.", "expected": {"intent": "escalation"}}
+{"subject": "Going public", "message": "I will report you on social media and to the police if you don't respond.", "expected": {"intent": "escalation"}}
+{"subject": "Question", "message": "Is the vitamin c serum suitable for oily skin?", "expected": {"intent": "faq"}}
+{"subject": "COD", "message": "Do you offer cash on delivery in Multan?", "expected": {"intent": "faq"}}
+{"subject": "Usage", "message": "How do I use the serum and moisturizer together?", "expected": {"intent": "faq"}}
+{"subject": "Ingredients", "message": "What are the ingredients of the sunscreen?", "expected": {"intent": "faq"}}
+{"subject": "Shipping cost", "message": "What is the shipping cost for orders below 3000?", "expected": {"intent": "faq"}}
+{"subject": "Difference", "message": "What is the difference between the moisturizer and the serum?", "expected": {"intent": "faq"}}
+{"subject": "Availability", "message": "Is the sunscreen available again? Which size do you have?", "expected": {"intent": "faq"}}

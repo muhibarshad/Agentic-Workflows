@@ -58,8 +58,11 @@ class AuthService:
             role=user.role,
         )
 
+        from app.services.security_service import RefreshTokenService
+
         return TokenResponse(
             access_token=access_token,
+            refresh_token=await RefreshTokenService(self.db).issue(user.id),
             user=UserResponse.model_validate(user),
         )
 
@@ -97,9 +100,26 @@ class AuthService:
         )
 
         logger.info(f"User logged in: {user.id}")
+        from app.services.security_service import RefreshTokenService
 
         return TokenResponse(
             access_token=access_token,
+            refresh_token=await RefreshTokenService(self.db).issue(user.id),
+            user=UserResponse.model_validate(user),
+        )
+
+    async def refresh(self, raw_refresh_token: str) -> TokenResponse:
+        """Rotate the refresh token and mint a fresh access token (with the
+        user's CURRENT workspace/role claims)."""
+        from app.services.security_service import RefreshTokenService
+
+        user_id, new_refresh = await RefreshTokenService(self.db).rotate(raw_refresh_token)
+        user = await self.user_repo.get_by_id(user_id)
+        if user is None or not user.is_active:
+            raise AuthError("User not found or inactive")
+        return TokenResponse(
+            access_token=create_access_token(user.id, workspace_id=user.workspace_id, role=user.role),
+            refresh_token=new_refresh,
             user=UserResponse.model_validate(user),
         )
 

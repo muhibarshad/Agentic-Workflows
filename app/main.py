@@ -8,11 +8,33 @@ from app.core.logging import setup_logging, get_logger
 from app.core.middleware import (
     RequestLoggingMiddleware,
     ObservabilityMiddleware,
+    TenantIsolationMiddleware,
     app_exception_handler,
     unhandled_exception_handler,
 )
 from app.observability import setup_observability
-from app.routers import auth, business, chat, documents
+from app.routers import (
+    a2a,
+    analytics,
+    approvals,
+    auth,
+    business,
+    campaigns,
+    chat,
+    customers,
+    documents,
+    goals,
+    governance,
+    knowledge,
+    leads,
+    mcp,
+    memory,
+    onboarding,
+    products,
+    security,
+    support,
+    workflows,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.rate_limiter import RateLimitMiddleware
 
@@ -47,6 +69,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
+    description=(
+        "AetherOS — Agentic Business Operating System. Multi-tenant business data, "
+        "goal planning, durable agent workflows, MCP tools, human-in-the-loop approvals, "
+        "memory, evaluations and A2A. Runs fully offline (no external AI API required)."
+    ),
+    version="1.0.0",
     debug=settings.debug,
     lifespan=lifespan,
 )
@@ -57,6 +85,7 @@ app = FastAPI(
 # =====================================================
 
 
+app.add_middleware(TenantIsolationMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
@@ -83,6 +112,24 @@ app.include_router(auth.router)
 app.include_router(business.router)
 app.include_router(documents.router)
 app.include_router(chat.router)
+
+# AetherOS
+app.include_router(onboarding.router)
+app.include_router(products.router)
+app.include_router(customers.router)
+app.include_router(knowledge.router)
+app.include_router(goals.router)
+app.include_router(workflows.router)
+app.include_router(campaigns.router)
+app.include_router(leads.router)
+app.include_router(support.router)
+app.include_router(approvals.router)
+app.include_router(memory.router)
+app.include_router(analytics.router)
+app.include_router(governance.router)
+app.include_router(security.router)
+app.include_router(mcp.router)
+app.include_router(a2a.router)
 
 
 # =====================================================

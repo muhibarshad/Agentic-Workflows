@@ -54,6 +54,8 @@ class UserResponse(BaseModel):
     full_name: str
     email: EmailStr
     is_active: bool
+    workspace_id: UUID | None = None
+    role: str | None = None
     created_at: datetime
 
     # from_attributes=True ka matlab: yeh schema seedha SQLAlchemy
@@ -69,6 +71,7 @@ class TokenResponse(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str | None = None
     user: UserResponse
 
 

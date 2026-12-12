@@ -33,3 +33,4 @@ vision-service/__pycache__/
 vision-service/.venv/
 vision-service/*.egg-info/
 vision-service/*.egg-info
+evaluations/reports/

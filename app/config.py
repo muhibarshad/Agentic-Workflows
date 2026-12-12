@@ -47,13 +47,15 @@ class Settings(BaseSettings):
     # =====================================================
     # OpenAI
     # =====================================================
-    openai_api_key: str = Field(..., alias="OPENAI_API_KEY")
+    # Optional: AetherOS runs fully offline (heuristic agents + local
+    # hashing embeddings) when this is empty.
+    openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
 
     # =====================================================
     # LLM
     # =====================================================
-    llm_provider: str = Field(..., alias="LLM_PROVIDER")
-    llm_model: str = Field(..., alias="LLM_MODEL")
+    llm_provider: str = Field(default="openai", alias="LLM_PROVIDER")
+    llm_model: str = Field(default="gpt-4.1-mini", alias="LLM_MODEL")
 
     # =====================================================
     # Vision Service (standalone microservice — see /vision-service)
@@ -151,6 +153,45 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = Field(None, alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: str | None = Field(None, alias="LANGFUSE_SECRET_KEY")
     langfuse_host: str = Field("http://localhost:3000", alias="LANGFUSE_HOST")
+
+    # =====================================================
+    # AetherOS — Agent Runtime
+    # =====================================================
+    # "heuristic" = deterministic, offline, zero-cost reasoning (default).
+    # "llm" = route agent reasoning through app/llm (needs a provider key).
+    agent_engine: str = Field(default="heuristic", alias="AGENT_ENGINE")
+    # "inline" = workflow runs inside the API request (no Redis needed).
+    # "queue"  = workflow runs are enqueued to the ARQ worker.
+    workflow_execution_mode: str = Field(
+        default="inline", alias="WORKFLOW_EXECUTION_MODE"
+    )
+    agent_timeout_seconds: float = Field(default=30.0, alias="AGENT_TIMEOUT_SECONDS")
+    context_token_budget: int = Field(default=2000, alias="CONTEXT_TOKEN_BUDGET")
+
+    # =====================================================
+    # AetherOS — Governance
+    # =====================================================
+    approval_ttl_hours: int = Field(default=24, alias="APPROVAL_TTL_HOURS")
+    approval_signing_key: str | None = Field(None, alias="APPROVAL_SIGNING_KEY")
+    memory_encryption_key: str | None = Field(None, alias="MEMORY_ENCRYPTION_KEY")
+    refresh_token_expire_days: int = Field(default=7, alias="REFRESH_TOKEN_EXPIRE_DAYS")
+    login_rate_limit_per_minute: int = Field(
+        default=10, alias="LOGIN_RATE_LIMIT_PER_MINUTE"
+    )
+
+    # =====================================================
+    # AetherOS — Protocols (MCP / A2A)
+    # =====================================================
+    mcp_protocol_version: str = Field(
+        default="2025-06-18", alias="MCP_PROTOCOL_VERSION"
+    )
+    public_base_url: str = Field(
+        default="http://localhost:8000", alias="PUBLIC_BASE_URL"
+    )
+    a2a_timeout_seconds: float = Field(default=10.0, alias="A2A_TIMEOUT_SECONDS")
+    a2a_allow_insecure_http: bool = Field(
+        default=True, alias="A2A_ALLOW_INSECURE_HTTP"
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

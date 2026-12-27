@@ -9,7 +9,9 @@ RUN pip install uv
 # Dependencies pehle copy karo (cache layer — code change pe reinstall nahi hoga)
 COPY packages/platform_observability ./packages/platform_observability
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+# --no-install-project: only third-party deps here; app code is copied in the
+# runtime stage (installing the project itself would need README.md etc.)
+RUN uv sync --frozen --no-dev --no-install-project
 
 # ── Stage 2: runtime ──────────────────────────────────────────────────
 FROM python:3.13-slim AS runtime

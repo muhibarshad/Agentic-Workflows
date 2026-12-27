@@ -1,0 +1,18 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "ExternalMarketingAgent",
+  "description": "Specialized marketing agent for campaign creation",
+  "url": "http://localhost:8010",
+  "version": "1.0.0",
+  "preferredTransport": "JSONRPC",
+  "capabilities": {"streaming": false, "pushNotifications": false},
+  "defaultInputModes": ["application/json", "text/plain"],
+  "defaultOutputModes": ["application/json"],
+  "skills": [
+    {"id": "campaign_concept", "name": "Campaign concept", "description": "Big idea, hooks and channel mix for a campaign", "tags": ["marketing"]},
+    {"id": "content_generation", "name": "Content generation", "description": "Short social posts for a product", "tags": ["content"]},
+    {"id": "audience_research", "name": "Audience research", "description": "Candidate audience segments for a location", "tags": ["research"]}
+  ],
+  "securitySchemes": {"apiKey": {"type": "apiKey", "name": "X-API-Key", "in": "header"}},
+  "security": [{"apiKey": []}]
+}

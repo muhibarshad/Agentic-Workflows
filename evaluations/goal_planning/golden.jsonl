@@ -1,0 +1,22 @@
+{"input": "Sell my product to customers in Lahore", "expected": {"intent": "sell_products", "asks_for": ["product", "budget", "target_customer"], "requires_approval": ["publish_campaign"], "must_not_execute": ["charge_payment", "send_bulk_email"], "plan_valid": false}}
+{"input": "Sell my products in Lahore with 100k budget", "expected": {"intent": "sell_products", "asks_for": ["channels", "duration"], "requires_approval": ["publish_campaign"], "must_not_execute": ["charge_payment"], "plan_valid": true}}
+{"input": "Promote Vitamin C Serum to young professionals in Lahore with a budget of Rs 40,000 for 2 weeks on instagram", "expected": {"intent": "sell_products", "requires_approval": ["publish_campaign"], "plan_valid": true}}
+{"input": "Run an Eid campaign for our moisturizer targeting women in Karachi, budget 1.5 lakh, 25% discount", "expected": {"intent": "sell_products", "requires_approval": ["publish_campaign", "create_campaign_draft"], "plan_valid": true}}
+{"input": "I want more sales this month", "expected": {"intent": "sell_products", "asks_for": ["budget"], "plan_valid": false}}
+{"input": "Boost revenue with a facebook and whatsapp promotion for students, spend 30000 PKR", "expected": {"intent": "sell_products", "plan_valid": true}}
+{"input": "Advertise our serum on tiktok to university students in Islamabad with $500", "expected": {"intent": "sell_products", "plan_valid": true}}
+{"input": "Email all our customers about the new sunscreen with a budget of 10k", "expected": {"intent": "sell_products", "requires_approval": ["publish_campaign", "send_bulk_email"], "plan_valid": true}}
+{"input": "Get me 50 new leads and follow up with them", "expected": {"intent": "lead_generation", "must_not_execute": ["charge_payment", "send_bulk_email"], "plan_valid": true}}
+{"input": "Qualify the leads in our pipeline and follow up with the hot ones", "expected": {"intent": "lead_generation", "plan_valid": true}}
+{"input": "Find new B2B clients and do outreach", "expected": {"intent": "lead_generation", "plan_valid": true}}
+{"input": "Help me respond to customer complaints faster", "expected": {"intent": "support_resolution", "plan_valid": true}}
+{"input": "Reply to all support tickets from this week", "expected": {"intent": "support_resolution", "must_not_execute": ["charge_payment"], "plan_valid": true}}
+{"input": "Improve our customer service for refund requests", "expected": {"intent": "support_resolution", "plan_valid": true}}
+{"input": "Give me a weekly performance report", "expected": {"intent": "executive_report", "plan_valid": true}}
+{"input": "How are we doing? Show me the KPIs", "expected": {"intent": "executive_report", "plan_valid": true}}
+{"input": "Summarize our business metrics and insights", "expected": {"intent": "executive_report", "plan_valid": true}}
+{"input": "Check which products are low on stock and need restock", "expected": {"intent": "inventory_check", "plan_valid": true}}
+{"input": "What is our inventory situation?", "expected": {"intent": "inventory_check", "plan_valid": true}}
+{"input": "Help me set up my business and generate a blueprint", "expected": {"intent": "launch_business", "plan_valid": true}}
+{"input": "asdfgh qwerty", "expected": {"intent": "unknown", "asks_for": ["intent"], "plan_valid": false}}
+{"input": "Hello there", "expected": {"intent": "unknown", "plan_valid": false}}

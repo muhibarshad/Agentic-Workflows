@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import DuplicateError, NotFoundError, PermissionDeniedError
 from app.core.logging import get_logger
 from app.models.user import User
-from app.models.workspace import Workspace
 from app.repositories.business_repository import BusinessRepository
 from app.repositories.workspace_repository import WorkspaceRepository
 from app.schemas.business import (
@@ -98,7 +97,9 @@ class BusinessService:
             business_name=data.name,
         )
 
-        logger.info(f"Workspace created: {workspace.id} (slug={slug}) by user {owner.id}")
+        logger.info(
+            f"Workspace created: {workspace.id} (slug={slug}) by user {owner.id}"
+        )
 
         return WorkspaceResponse.model_validate(workspace)
 
@@ -132,7 +133,9 @@ class BusinessService:
             raise PermissionDeniedError("You do not have access to this workspace")
 
         if user.role not in ("owner", "admin"):
-            raise PermissionDeniedError("Only workspace owner or admin can update workspace")
+            raise PermissionDeniedError(
+                "Only workspace owner or admin can update workspace"
+            )
 
         update_data = data.model_dump(exclude_unset=True)
 
@@ -165,9 +168,7 @@ class BusinessService:
 
         existing = await self.business_repo.get_by_workspace_id(user.workspace_id)
         if existing is not None:
-            raise DuplicateError(
-                "Business profile already exists for this workspace"
-            )
+            raise DuplicateError("Business profile already exists for this workspace")
 
         profile = await self.business_repo.create(
             workspace_id=user.workspace_id,
@@ -223,8 +224,6 @@ class BusinessService:
         update_data = data.model_dump(exclude_unset=True)
         profile = await self.business_repo.update(profile, **update_data)
 
-        logger.info(
-            f"Business profile updated: {profile.id} by user {user.id}"
-        )
+        logger.info(f"Business profile updated: {profile.id} by user {user.id}")
 
         return BusinessProfileResponse.model_validate(profile)

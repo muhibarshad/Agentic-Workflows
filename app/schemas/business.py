@@ -135,6 +135,14 @@ class BusinessProfileResponse(BaseModel):
     country: str | None
     currency: str
     timezone: str
+    website: str | None = None
+    description: str | None = None
+    target_market: dict = {}
+    policies: dict = {}
+    integrations: dict = {}
+    goals: dict = {}
+    onboarding_step: int = 0
+    onboarding_completed: bool = False
     created_at: datetime
     updated_at: datetime
 

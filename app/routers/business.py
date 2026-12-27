@@ -13,7 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, status
 
-from app.dependencies import CurrentUser, CurrentWorkspace, DbSession
+from app.dependencies import CurrentUser, DbSession
 from app.schemas.business import (
     BusinessProfileCreateRequest,
     BusinessProfileResponse,

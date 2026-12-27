@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials  # ← yeh
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,9 +57,7 @@ async def get_current_workspace(
     data access karte hain (business profile, products, campaigns, etc).
     """
     if current_user.workspace_id is None:
-        raise NotFoundError(
-            "No workspace found — please create a workspace first"
-        )
+        raise NotFoundError("No workspace found — please create a workspace first")
 
     workspace_repo = WorkspaceRepository(db)
     workspace = await workspace_repo.get_by_id(current_user.workspace_id)
@@ -94,3 +92,62 @@ def require_permission(*allowed_roles: str):
         return current_user
 
     return Depends(_check_permission)
+
+
+# =====================================================
+# AetherOS: workspace context + RBAC helpers
+# =====================================================
+
+ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+
+
+class WorkspaceContext:
+    """Everything a workspace-scoped endpoint needs: who, which tenant, what role."""
+
+    def __init__(self, user: User, workspace: Workspace):
+        self.user = user
+        self.workspace = workspace
+
+    @property
+    def workspace_id(self):
+        return self.workspace.id
+
+    @property
+    def role(self) -> str:
+        return self.user.role or "member"
+
+    def has_role(self, *roles: str) -> bool:
+        return self.role in roles
+
+    def require(self, *roles: str) -> None:
+        if not self.has_role(*roles):
+            raise PermissionDeniedError(
+                f"This action requires one of: {', '.join(roles)}"
+            )
+
+
+async def get_workspace_context(
+    request: Request, current_user: CurrentUser, workspace: CurrentWorkspace
+) -> WorkspaceContext:
+    # Defense in depth: an explicit X-Workspace-ID must match the caller's workspace.
+    requested = request.headers.get("x-workspace-id")
+    if requested and requested != str(workspace.id):
+        raise PermissionDeniedError("Cross-tenant access denied")
+    return WorkspaceContext(current_user, workspace)
+
+
+WorkspaceCtx = Annotated[WorkspaceContext, Depends(get_workspace_context)]
+
+
+def require_roles(*roles: str):
+    """Dependency returning the WorkspaceContext after a role check."""
+
+    async def _dep(ctx: WorkspaceCtx) -> WorkspaceContext:
+        ctx.require(*roles)
+        return ctx
+
+    return Depends(_dep)
+
+
+AdminCtx = Annotated[WorkspaceContext, require_roles("owner", "admin")]
+OwnerCtx = Annotated[WorkspaceContext, require_roles("owner")]
